@@ -1,15 +1,13 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 
-// Two hanging bulbs in the top corners, each with a pull cord. Pull a cord down to switch its bulb.
+// Four small hanging bulbs on the left, switched together by one pull cord.
 // The page is seen through a "light map": black where no light reaches, soft warm light around a lit bulb.
-// Dark theme only; both bulbs start on.
-type Side='left'|'right';
-type Lights={left:boolean;right:boolean};
-const KEY='fiverrtask-lights-v2';
+// Dark theme only; the lights start on.
+const KEY='fiverrtask-lights-v3';
 
 // Cord geometry, in the fixture's own px (x measured inward from the screen edge).
-const ANCHOR={x:56,y:0},CORD=150,SEGMENTS=16,PULL_MAX=34,PULL_TRIGGER=22,PULL_RESET=8;
+const ANCHOR={x:68,y:0},CORD=245,SEGMENTS=16,PULL_MAX=34,PULL_TRIGGER=22,PULL_RESET=8;
 
 let audio:AudioContext|null=null;
 function clickSound(on:boolean){
@@ -87,37 +85,41 @@ function useCord(onPull:()=>void){
  return {svg,path,twist,shine,hit,knob,handlers:{onPointerDown,onPointerMove,onPointerUp,onPointerCancel:onPointerUp},tug};
 }
 
-function Bulb({side,on,onToggle}:{side:Side;on:boolean;onToggle:()=>void}){
- const id=`bulb-${side}`,name=side==='left'?'Left':'Right';
- const cord=useCord(onToggle);
- return <svg ref={cord.svg} data-side={side} className={`bulb bulb-${side}`} data-on={on} viewBox="0 0 120 360" width="120" height="360" aria-hidden="false">
+// Four small bulbs on their own flexes, at different heights, so they don't touch.
+const BULBS=[{x:12,drop:38},{x:26,drop:118},{x:40,drop:72},{x:54,drop:160}];
+const BULB_SCALE=.5;
+
+function Cluster({on,onToggle}:{on:boolean;onToggle:()=>void}){
+ const id='bulbs',cord=useCord(onToggle);
+ return <svg ref={cord.svg} data-side="left" className="bulb bulb-left" data-on={on} viewBox="0 0 120 360" width="120" height="360">
   <defs>
    <linearGradient id={`${id}-socket`} x1="0" x2="1"><stop offset="0" stopColor="#0d0e10"/><stop offset=".35" stopColor="#3a3c41"/><stop offset=".55" stopColor="#1a1b1e"/><stop offset="1" stopColor="#09090b"/></linearGradient>
    <radialGradient id={`${id}-glass-off`} cx=".38" cy=".35" r=".75"><stop offset="0" stopColor="#ffffff" stopOpacity=".34"/><stop offset=".55" stopColor="#d9dde3" stopOpacity=".12"/><stop offset="1" stopColor="#ffffff" stopOpacity=".2"/></radialGradient>
    <radialGradient id={`${id}-glass-on`} cx=".5" cy=".42" r=".65"><stop offset="0" stopColor="#fffdf7"/><stop offset=".5" stopColor="#fff1d9"/><stop offset="1" stopColor="#f6d6a6"/></radialGradient>
-   <radialGradient id={`${id}-halo`}><stop offset="0" stopColor="#ffe9c7" stopOpacity=".38"/><stop offset="1" stopColor="#ffe9c7" stopOpacity="0"/></radialGradient>
+   <radialGradient id={`${id}-halo`}><stop offset="0" stopColor="#ffe9c7" stopOpacity=".32"/><stop offset="1" stopColor="#ffe9c7" stopOpacity="0"/></radialGradient>
    <linearGradient id={`${id}-knob`} x1="0" x2="1"><stop offset="0" stopColor="#7a5518"/><stop offset=".32" stopColor="#f2cd78"/><stop offset=".55" stopColor="#c9952e"/><stop offset="1" stopColor="#6e4c15"/></linearGradient>
   </defs>
-  {/* bulb on its flex, hung close to the screen edge */}
-  <g transform="translate(-10 0)">
-  <line x1="34" y1="0" x2="34" y2="58" stroke="#141518" strokeWidth="3.6" strokeLinecap="round"/>
-  <line x1="33.2" y1="0" x2="33.2" y2="58" stroke="#4a4c52" strokeWidth=".8" opacity=".7"/>
-  <circle className="bulb-halo" cx="34" cy="104" r="46" fill={`url(#${id}-halo)`}/>
-  <rect x="25" y="56" width="18" height="15" rx="2" fill={`url(#${id}-socket)`}/>
-  <path d="M25 70 L43 70 L50 84 L18 84 Z" fill={`url(#${id}-socket)`}/>
-  <path className="bulb-glass" d="M21 84 L47 84 C47 90 56 96 56 110 C56 124 46 134 34 134 C22 134 12 124 12 110 C12 96 21 90 21 84 Z" fill={`url(#${id}-glass-off)`} stroke="rgba(255,255,255,.28)" strokeWidth=".8"/>
-  <path className="bulb-glass-lit" d="M21 84 L47 84 C47 90 56 96 56 110 C56 124 46 134 34 134 C22 134 12 124 12 110 C12 96 21 90 21 84 Z" fill={`url(#${id}-glass-on)`}/>
-  <path className="bulb-filament" d="M31 86 L29 104 M37 86 L39 104 M29 104 C31 108 33 100 34 105 C35 100 37 108 39 104" fill="none" strokeWidth=".9" strokeLinecap="round"/>
-  <path d="M18 100 C18 92 24 88 26 88" fill="none" stroke="rgba(255,255,255,.45)" strokeWidth="1.4" strokeLinecap="round"/>
-  </g>
-  {/* pull cord */}
+  {BULBS.map((b,i)=><g key={i}>
+   <line x1={b.x} y1="0" x2={b.x} y2={b.drop} stroke="#141518" strokeWidth="1.8" strokeLinecap="round"/>
+   {/* the full-size bulb drawing, scaled down and hung from the end of its flex */}
+   <g transform={`translate(${b.x} ${b.drop}) scale(${BULB_SCALE}) translate(-34 -58)`}>
+    <circle className="bulb-halo" cx="34" cy="104" r="40" fill={`url(#${id}-halo)`}/>
+    <rect x="25" y="56" width="18" height="15" rx="2" fill={`url(#${id}-socket)`}/>
+    <path d="M25 70 L43 70 L50 84 L18 84 Z" fill={`url(#${id}-socket)`}/>
+    <path className="bulb-glass" d="M21 84 L47 84 C47 90 56 96 56 110 C56 124 46 134 34 134 C22 134 12 124 12 110 C12 96 21 90 21 84 Z" fill={`url(#${id}-glass-off)`} stroke="rgba(255,255,255,.3)" strokeWidth="1.2"/>
+    <path className="bulb-glass-lit" d="M21 84 L47 84 C47 90 56 96 56 110 C56 124 46 134 34 134 C22 134 12 124 12 110 C12 96 21 90 21 84 Z" fill={`url(#${id}-glass-on)`}/>
+    <path className="bulb-filament" d="M31 86 L29 104 M37 86 L39 104 M29 104 C31 108 33 100 34 105 C35 100 37 108 39 104" fill="none" strokeWidth="1.4" strokeLinecap="round"/>
+    <path d="M18 100 C18 92 24 88 26 88" fill="none" stroke="rgba(255,255,255,.45)" strokeWidth="2" strokeLinecap="round"/>
+   </g>
+  </g>)}
+  {/* one pull cord for all four */}
   <g className="cord">
    <path ref={cord.path} fill="none" stroke="#b98a2e" strokeWidth="3.2" strokeLinecap="round"/>
    <path ref={cord.twist} fill="none" stroke="#6b4a14" strokeWidth="3.2" strokeDasharray="1.3 2.1" opacity=".65"/>
    <path ref={cord.shine} fill="none" stroke="#ffe7a8" strokeWidth=".8" strokeDasharray="2.1 1.3" opacity=".55"/>
    <path ref={cord.hit} className="cord-hit" fill="none" stroke="transparent" strokeWidth="22" {...cord.handlers}/>
    <g ref={cord.knob}>
-    <g className="cord-knob" role="button" tabIndex={0} aria-pressed={on} aria-label={`${name} light ${on?'on':'off'}. Pull the cord to switch it ${on?'off':'on'}.`} {...cord.handlers} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();cord.tug()}}}>
+    <g className="cord-knob" role="button" tabIndex={0} aria-pressed={on} aria-label={`Lights ${on?'on':'off'}. Pull the cord to switch them ${on?'off':'on'}.`} {...cord.handlers} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();cord.tug()}}}>
      <circle r="20" cy="12" fill="transparent"/>
      <path d="M-4.5 0 L4.5 0 L8 20 Q8 23 5 23 L-5 23 Q-8 23 -8 20 Z" fill={`url(#${id}-knob)`}/>
      <rect x="-4.5" y="-1.5" width="9" height="2.5" rx="1" fill="#5d4112"/>
@@ -128,22 +130,21 @@ function Bulb({side,on,onToggle}:{side:Side;on:boolean;onToggle:()=>void}){
 }
 
 export default function StageLights(){
- const [lights,setLights]=useState<Lights>({left:true,right:true}),[ready,setReady]=useState(false),[saving,setSaving]=useState(true);
- const root=useRef<HTMLDivElement>(null),current=useRef(lights);current.current=lights;
+ const [on,setOn]=useState(true),[ready,setReady]=useState(false),[saving,setSaving]=useState(true);
+ const root=useRef<HTMLDivElement>(null),current=useRef(on);current.current=on;
 
- // ?lights=on|left|right|off previews a setting without saving it.
- useEffect(()=>{const q=new URLSearchParams(location.search).get('lights');if(q&&['on','left','right','off'].includes(q)){setSaving(false);setLights({left:q==='on'||q==='left',right:q==='on'||q==='right'})}else try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&typeof v.left==='boolean'&&typeof v.right==='boolean')setLights(v)}catch{}setReady(true)},[]);
- useEffect(()=>{if(ready&&saving)try{localStorage.setItem(KEY,JSON.stringify(lights))}catch{}},[lights,ready,saving]);
+ // ?lights=on|off previews a setting without saving it.
+ useEffect(()=>{const q=new URLSearchParams(location.search).get('lights');if(q==='on'||q==='off'){setSaving(false);setOn(q==='on')}else try{const v=localStorage.getItem(KEY);if(v==='on'||v==='off')setOn(v==='on')}catch{}setReady(true)},[]);
+ useEffect(()=>{if(ready&&saving)try{localStorage.setItem(KEY,on?'on':'off')}catch{}},[on,ready,saving]);
 
- // Light starts at the real glass centre, so it stays attached when the fixture is scaled.
- useEffect(()=>{const measure=()=>{const el=root.current;if(!el)return;for(const side of ['left','right'] as Side[]){const glass=el.querySelector('.bulb-'+side+' .bulb-glass');if(!glass)continue;const b=glass.getBoundingClientRect();if(!b.width)continue;el.style.setProperty('--'+side+'-x',b.left+b.width/2+'px');el.style.setProperty('--'+side+'-y',b.top+b.height/2+'px')}};measure();addEventListener('resize',measure);const t=setTimeout(measure,300);return()=>{removeEventListener('resize',measure);clearTimeout(t)}},[]);
+ // The light spreads from the middle of the cluster, measured so it stays right when the fixture is scaled.
+ useEffect(()=>{const measure=()=>{const el=root.current;if(!el)return;const glass=[...el.querySelectorAll('.bulb-glass')].map(g=>g.getBoundingClientRect()).filter(b=>b.width);if(!glass.length)return;const x=glass.reduce((s,b)=>s+b.left+b.width/2,0)/glass.length,y=glass.reduce((s,b)=>s+b.top+b.height/2,0)/glass.length;el.style.setProperty('--light-x',x+'px');el.style.setProperty('--light-y',y+'px')};measure();addEventListener('resize',measure);const t=setTimeout(measure,300);return()=>{removeEventListener('resize',measure);clearTimeout(t)}},[]);
 
- const toggle=(side:Side)=>{const next=!current.current[side];clickSound(next);setLights(l=>({...l,[side]:next}))};
- const sides=['left','right'] as Side[],anyOn=lights.left||lights.right;
- return <div ref={root} className="stage-lights" data-ready={ready} data-any={anyOn}>
+ const toggle=()=>{const next=!current.current;clickSound(next);setOn(next)};
+ return <div ref={root} className="stage-lights" data-ready={ready} data-any={on}>
   <div className="light-floor" aria-hidden="true"/>
-  <div className="light-map" aria-hidden="true">{sides.map(side=><i key={side} className={`light-glow light-glow-${side}`} data-on={lights[side]}/>)}</div>
-  <p className="lights-hint" aria-hidden={anyOn}>It&apos;s dark in here. Pull a cord at the top to switch on the light.</p>
-  {sides.map(side=><Bulb key={side} side={side} on={lights[side]} onToggle={()=>toggle(side)}/>)}
+  <div className="light-map" aria-hidden="true"><i className="light-glow" data-on={on}/></div>
+  <p className="lights-hint" aria-hidden={on}>It&apos;s dark in here. Pull the cord on the left to switch on the lights.</p>
+  <Cluster on={on} onToggle={toggle}/>
  </div>
 }

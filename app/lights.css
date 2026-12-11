@@ -1,7 +1,7 @@
-/* ───────── Hanging bulbs (dark theme only) ─────────
+/* ───────── Hanging bulbs on the left (dark theme only) ─────────
    .light-map is black and multiplied over the page, so with both bulbs off nothing shows.
    A lit bulb adds a soft warm pool of light (screen blend) into the map; the page shows through it. */
-.stage-lights{--left-x:34px;--left-y:110px;--right-x:calc(100vw - 34px);--right-y:110px;display:contents}
+.stage-lights{--light-x:34px;--light-y:120px;display:contents}
 [data-theme=light] .stage-lights{display:none}
 
 /* Solid page colour behind everything, so the light always lands on something */
@@ -9,9 +9,8 @@
 
 .light-map{position:fixed;inset:0;z-index:46;pointer-events:none;background:#000;mix-blend-mode:multiply;isolation:isolate}
 .light-glow{position:absolute;inset:0;mix-blend-mode:screen;opacity:0;transition:opacity .35s ease}
-/* Soft warm white: full near the bulb, easing to about half at the far side, so text stays readable */
-.light-glow-left{background:radial-gradient(circle farthest-corner at var(--left-x) var(--left-y),#fff8ee 0,#fff5e8 16%,#f4e6d2 42%,#cfc1ae 72%,#8f857a 100%)}
-.light-glow-right{background:radial-gradient(circle farthest-corner at var(--right-x) var(--right-y),#fff8ee 0,#fff5e8 16%,#f4e6d2 42%,#cfc1ae 72%,#8f857a 100%)}
+/* Soft warm white from the cluster, easing gently so even the far right stays easy to read */
+.light-glow{background:radial-gradient(circle farthest-corner at var(--light-x) var(--light-y),#fff8ee 0,#fff5e8 22%,#f6eadb 50%,#e2d6c6 78%,#cbbfb0 100%)}
 .light-glow[data-on=true]{opacity:1;animation:bulb-on .5s ease-out}
 @keyframes bulb-on{0%{opacity:0}12%{opacity:.75}20%{opacity:.35}34%{opacity:.95}100%{opacity:1}}
 
@@ -22,7 +21,6 @@
 /* The fixtures sit above the darkness. Only the cord and its knob take the pointer. */
 .bulb{position:fixed;top:0;z-index:49;width:120px;height:360px;overflow:visible;pointer-events:none;touch-action:none}
 .bulb-left{left:0}
-.bulb-right{right:0;transform:scaleX(-1)}
 .bulb .cord-hit,.bulb .cord-knob{pointer-events:visiblePainted;cursor:grab}
 .bulb .cord-hit:active,.bulb .cord-knob:active{cursor:grabbing}
 .bulb .cord-knob:focus{outline:none}
@@ -34,6 +32,6 @@
 .bulb[data-on=true] .bulb-halo{opacity:1}
 .bulb[data-on=true] .bulb-filament{stroke:#ffb84d}
 
-@media (max-width:720px){.bulb{width:84px;height:252px}}
+@media (max-width:720px){.bulb{width:66px;height:198px}}
 @media (prefers-reduced-motion:reduce){.light-glow[data-on=true]{animation:none}}
 @media print{.stage-lights{display:none}}
