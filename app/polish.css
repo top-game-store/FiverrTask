@@ -111,3 +111,8 @@ button:focus,button:focus-visible,select:focus,select:focus-visible,a:focus,a:fo
 .pie-legend::-webkit-scrollbar-track{background:transparent;margin:4px 0}
 .pie-legend::-webkit-scrollbar-thumb{background:var(--line);border:2px solid var(--surface);border-radius:8px}
 .pie-legend::-webkit-scrollbar-thumb:hover{background:var(--purple-text)}
+/* Combine link: gap after the value, arrow after the text */
+@media (min-width:1025px){.collection-card .list-value{gap:12px!important}}
+.list-value .combine-badge{display:inline-flex!important;align-items:center;gap:3px}
+.list-value .combine-badge svg{flex:none;transition:transform .15s}
+.list-value .combine-badge:hover svg{transform:translate(1px,-1px)}
