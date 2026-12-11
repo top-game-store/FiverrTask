@@ -95,3 +95,12 @@ button:focus,button:focus-visible,select:focus,select:focus-visible,a:focus,a:fo
 .pie-empty{padding:30px 0;color:var(--muted);font-size:.88rem}
 .lab-heading-bare{justify-content:flex-end;margin-bottom:8px}
 .profile-pie .pie-body{padding-top:4px}
+/* Value and actions line up with their column headers */
+@media (min-width:1025px){
+ .collection-card .list-value{flex-direction:row!important;flex-wrap:nowrap!important;align-items:baseline!important;justify-content:flex-start!important;justify-self:start!important;text-align:left!important;gap:6px!important}
+ .collection-card .row-actions{justify-content:flex-start!important;justify-self:start!important}
+}
+.list-value .combine-badge{background:none!important;padding:0!important;min-height:0!important;font-size:.82rem;font-weight:600;color:var(--purple-text);white-space:nowrap;box-shadow:none!important}
+.list-value .combine-badge:hover{text-decoration:underline}
+.row-actions .icon-action::after{background:#f3e7d3;color:#2a2621;opacity:0;box-shadow:0 4px 14px #0004}
+[data-theme=light] .row-actions .icon-action::after{background:#302c27;color:#f8f3eb}
