@@ -1,13 +1,15 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 
-// Two ceiling spotlights in the top corners. With both off the site is completely dark.
-// Each lamp lights the page at 45°: the left one down-right, the right one down-left.
-// The page is shown through a "light map": black everywhere except where a lamp shines.
+// Two hanging bulbs in the top corners, each with a pull cord. Pull a cord down to switch its bulb.
+// The page is seen through a "light map": black where no light reaches, soft warm light around a lit bulb.
+// Dark theme only; both bulbs start on.
 type Side='left'|'right';
 type Lights={left:boolean;right:boolean};
-const KEY='fiverrtask-lights';
-const HALF_ANGLE=22*Math.PI/180;
+const KEY='fiverrtask-lights-v2';
+
+// Cord geometry, in the fixture's own px (x measured inward from the screen edge).
+const ANCHOR={x:56,y:0},CORD=150,SEGMENTS=16,PULL_MAX=34,PULL_TRIGGER=22,PULL_RESET=8;
 
 let audio:AudioContext|null=null;
 function clickSound(on:boolean){
@@ -24,84 +26,124 @@ function clickSound(on:boolean){
  }catch{}
 }
 
-function Fixture({side,on,onToggle}:{side:Side;on:boolean;onToggle:()=>void}){
- const id=`lamp-${side}`,name=side==='left'?'Left':'Right';
- return <button type="button" className={`lamp lamp-${side}`} data-on={on} aria-pressed={on} aria-label={`${name} light ${on?'on':'off'}`} title={`${name} light: click to switch ${on?'off':'on'}`} onClick={onToggle}>
-  <svg viewBox="0 0 90 90" width="90" height="90" aria-hidden="true">
-   <defs>
-    <linearGradient id={`${id}-metal`} x1="0" y1="-10" x2="0" y2="10" gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#6a6c73"/><stop offset=".3" stopColor="#2e3035"/><stop offset=".7" stopColor="#17181c"/><stop offset="1" stopColor="#44464d"/></linearGradient>
-    <linearGradient id={`${id}-plate`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#55575e"/><stop offset="1" stopColor="#1c1d21"/></linearGradient>
-    <radialGradient id={`${id}-lens`} cx=".5" cy=".5" r=".6"><stop offset="0" stopColor="#fffaf0"/><stop offset=".45" stopColor="#ffe2b8"/><stop offset="1" stopColor="#d49a55"/></radialGradient>
-    <radialGradient id={`${id}-glass`} cx=".4" cy=".4" r=".7"><stop offset="0" stopColor="#6b6f78"/><stop offset="1" stopColor="#202227"/></radialGradient>
-    <filter id={`${id}-bloom`} x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="3.2"/></filter>
-   </defs>
-   <rect x="13" y="0" width="28" height="6" rx="2" fill={`url(#${id}-plate)`}/>
-   <circle className="lamp-led" cx="36" cy="3" r="1.3"/>
-   <rect x="25" y="5" width="4" height="12" rx="1.5" fill="#2a2c31"/>
-   <g transform="translate(27 20) rotate(45)">
-    <path d="M-4 -7 L6 -7 L6 7 L-4 7 Z" fill="#232428"/>
-    <rect x="4" y="-9.5" width="27" height="19" rx="4" fill={`url(#${id}-metal)`}/>
-    <rect className="lamp-rim" x="4.5" y="-9.2" width="26" height="2" rx="1"/>
-    <rect x="9" y="-9.5" width="1.4" height="19" fill="#0e0f12" opacity=".7"/>
-    <rect x="13" y="-9.5" width="1.4" height="19" fill="#0e0f12" opacity=".7"/>
-    <path d="M30 -10 L37 -12.5 L37 12.5 L30 10 Z" fill="#1d1e22"/>
-    <ellipse className="lamp-lens-off" cx="37.5" cy="0" rx="3.2" ry="12" fill={`url(#${id}-glass)`}/>
-    <ellipse className="lamp-lens-bloom" cx="39" cy="0" rx="7" ry="15" fill="#ffe0b0" filter={`url(#${id}-bloom)`}/>
-    <ellipse className="lamp-lens-on" cx="37.5" cy="0" rx="3.2" ry="12" fill={`url(#${id}-lens)`}/>
-    <circle cx="0" cy="0" r="5" fill="#3b3d43" stroke="#16171a" strokeWidth="1"/>
-    <circle cx="0" cy="0" r="1.6" fill="#8a8d94"/>
+type Point={x:number;y:number;px:number;py:number};
+// A hanging cord simulated with Verlet points: gravity, air drag and fixed-length links.
+// The switch lets the cord slide out up to PULL_MAX px; a spring pulls it back, which gives the bounce.
+function useCord(onPull:()=>void){
+ const svg=useRef<SVGSVGElement>(null),path=useRef<SVGPathElement>(null),twist=useRef<SVGPathElement>(null),shine=useRef<SVGPathElement>(null),hit=useRef<SVGPathElement>(null),knob=useRef<SVGGElement>(null);
+ const sim=useRef({pts:[] as Point[],ext:0,extV:0,drag:null as null|{x:number;y:number},fired:false,calm:0,frame:0,running:false});
+ const pullRef=useRef(onPull);pullRef.current=onPull;
+ useEffect(()=>{
+  const s=sim.current;
+  s.pts=Array.from({length:SEGMENTS+1},(_,i)=>{const y=ANCHOR.y+CORD*i/SEGMENTS;return {x:ANCHOR.x,y,px:ANCHOR.x,py:y}});
+  const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const draw=()=>{
+   const p=s.pts;let d=`M${p[0].x.toFixed(2)} ${p[0].y.toFixed(2)}`;
+   for(let i=1;i<p.length-1;i++){const mx=(p[i].x+p[i+1].x)/2,my=(p[i].y+p[i+1].y)/2;d+=` Q${p[i].x.toFixed(2)} ${p[i].y.toFixed(2)} ${mx.toFixed(2)} ${my.toFixed(2)}`}
+   const end=p[p.length-1],prev=p[p.length-2];d+=` L${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
+   for(const el of [path.current,twist.current,shine.current,hit.current])el?.setAttribute('d',d);
+   const angle=Math.atan2(end.x-prev.x,end.y-prev.y)*-180/Math.PI;
+   knob.current?.setAttribute('transform',`translate(${end.x.toFixed(2)} ${end.y.toFixed(2)}) rotate(${angle.toFixed(2)})`);
+  };
+  const step=(dt:number)=>{
+   const p=s.pts,last=p.length-1;
+   if(s.drag){const dx=s.drag.x-ANCHOR.x,dy=Math.max(10,s.drag.y-ANCHOR.y),dist=Math.hypot(dx,dy),max=CORD+PULL_MAX,k=dist>max?max/dist:1;
+    s.ext=Math.max(0,Math.min(PULL_MAX,dist*k-CORD));s.extV=0;
+    if(!s.fired&&s.ext>=PULL_TRIGGER){s.fired=true;pullRef.current()}
+   }else{s.extV+=(-900*s.ext-14*s.extV)*dt;s.ext+=s.extV*dt;if(s.ext<0){s.ext=0;s.extV=0}}
+   if(s.fired&&s.ext<PULL_RESET&&!s.drag)s.fired=false;
+   for(let i=1;i<=last;i++){const q=p[i],vx=(q.x-q.px)*.992,vy=(q.y-q.py)*.992;q.px=q.x;q.py=q.y;q.x+=vx;q.y+=vy+1700*dt*dt}
+   if(s.drag){const dx=s.drag.x-ANCHOR.x,dy=Math.max(10,s.drag.y-ANCHOR.y),dist=Math.hypot(dx,dy),max=CORD+PULL_MAX,k=dist>max?max/dist:1;p[last].x=ANCHOR.x+dx*k;p[last].y=ANCHOR.y+dy*k}
+   const seg=(CORD+s.ext)/SEGMENTS;
+   for(let it=0;it<24;it++){
+    p[0].x=ANCHOR.x;p[0].y=ANCHOR.y;
+    for(let i=0;i<last;i++){const a=p[i],b=p[i+1],dx=b.x-a.x,dy=b.y-a.y,dist=Math.hypot(dx,dy)||.001,diff=(dist-seg)/dist;
+     const wa=i===0?0:1,wb=i+1===last?(s.drag?0:.3):1,sum=wa+wb;if(!sum)continue;
+     a.x+=dx*diff*wa/sum;a.y+=dy*diff*wa/sum;b.x-=dx*diff*wb/sum;b.y-=dy*diff*wb/sum}
+   }
+  };
+  let last=0;
+  const loop=(now:number)=>{
+   const elapsed=Math.min(.05,(now-last)/1000||1/60);last=now;
+   const n=Math.max(1,Math.round(elapsed/(1/120)));for(let i=0;i<n;i++)step(elapsed/n);
+   draw();
+   const motion=s.pts.reduce((m,q)=>m+Math.abs(q.x-q.px)+Math.abs(q.y-q.py),0)+Math.abs(s.extV)*.01;
+   s.calm=!s.drag&&motion<.05&&s.ext<.05?s.calm+1:0;
+   if(s.calm>40||still&&!s.drag){s.running=false;if(still){s.ext=0;s.pts.forEach((q,i)=>{q.x=q.px=ANCHOR.x;q.y=q.py=ANCHOR.y+CORD*i/SEGMENTS});draw()}return}
+   s.frame=requestAnimationFrame(loop);
+  };
+  (s as typeof s&{wake:()=>void}).wake=()=>{if(s.running)return;s.running=true;s.calm=0;last=performance.now();s.frame=requestAnimationFrame(loop)};
+  draw();
+  return()=>cancelAnimationFrame(s.frame);
+ },[]);
+ const wake=()=>(sim.current as unknown as {wake?:()=>void}).wake?.();
+ // Pointer position in the cord's own coordinates (the right fixture is mirrored, and may be scaled down).
+ const local=(e:{clientX:number;clientY:number})=>{const el=svg.current;if(!el)return {x:0,y:0};const r=el.getBoundingClientRect(),scale=r.height/360,mirrored=el.dataset.side==='right';return {x:(mirrored?r.right-e.clientX:e.clientX-r.left)/scale,y:(e.clientY-r.top)/scale}};
+ const onPointerDown=(e:React.PointerEvent)=>{e.preventDefault();(e.currentTarget as Element).setPointerCapture(e.pointerId);sim.current.drag=local(e);wake()};
+ const onPointerMove=(e:React.PointerEvent)=>{if(sim.current.drag){sim.current.drag=local(e);wake()}};
+ const onPointerUp=()=>{if(!sim.current.drag)return;sim.current.drag=null;wake()};
+ // Keyboard: a quick tug that switches the light and sets the cord bouncing.
+ const tug=()=>{const s=sim.current;s.extV=520;s.fired=true;pullRef.current();const p=s.pts;p[p.length-1].px-=6;wake()};
+ return {svg,path,twist,shine,hit,knob,handlers:{onPointerDown,onPointerMove,onPointerUp,onPointerCancel:onPointerUp},tug};
+}
+
+function Bulb({side,on,onToggle}:{side:Side;on:boolean;onToggle:()=>void}){
+ const id=`bulb-${side}`,name=side==='left'?'Left':'Right';
+ const cord=useCord(onToggle);
+ return <svg ref={cord.svg} data-side={side} className={`bulb bulb-${side}`} data-on={on} viewBox="0 0 120 360" width="120" height="360" aria-hidden="false">
+  <defs>
+   <linearGradient id={`${id}-socket`} x1="0" x2="1"><stop offset="0" stopColor="#0d0e10"/><stop offset=".35" stopColor="#3a3c41"/><stop offset=".55" stopColor="#1a1b1e"/><stop offset="1" stopColor="#09090b"/></linearGradient>
+   <radialGradient id={`${id}-glass-off`} cx=".38" cy=".35" r=".75"><stop offset="0" stopColor="#ffffff" stopOpacity=".34"/><stop offset=".55" stopColor="#d9dde3" stopOpacity=".12"/><stop offset="1" stopColor="#ffffff" stopOpacity=".2"/></radialGradient>
+   <radialGradient id={`${id}-glass-on`} cx=".5" cy=".42" r=".65"><stop offset="0" stopColor="#fffdf7"/><stop offset=".5" stopColor="#fff1d9"/><stop offset="1" stopColor="#f6d6a6"/></radialGradient>
+   <radialGradient id={`${id}-halo`}><stop offset="0" stopColor="#ffe9c7" stopOpacity=".38"/><stop offset="1" stopColor="#ffe9c7" stopOpacity="0"/></radialGradient>
+   <linearGradient id={`${id}-knob`} x1="0" x2="1"><stop offset="0" stopColor="#7a5518"/><stop offset=".32" stopColor="#f2cd78"/><stop offset=".55" stopColor="#c9952e"/><stop offset="1" stopColor="#6e4c15"/></linearGradient>
+  </defs>
+  {/* bulb on its flex, hung close to the screen edge */}
+  <g transform="translate(-10 0)">
+  <line x1="34" y1="0" x2="34" y2="58" stroke="#141518" strokeWidth="3.6" strokeLinecap="round"/>
+  <line x1="33.2" y1="0" x2="33.2" y2="58" stroke="#4a4c52" strokeWidth=".8" opacity=".7"/>
+  <circle className="bulb-halo" cx="34" cy="104" r="46" fill={`url(#${id}-halo)`}/>
+  <rect x="25" y="56" width="18" height="15" rx="2" fill={`url(#${id}-socket)`}/>
+  <path d="M25 70 L43 70 L50 84 L18 84 Z" fill={`url(#${id}-socket)`}/>
+  <path className="bulb-glass" d="M21 84 L47 84 C47 90 56 96 56 110 C56 124 46 134 34 134 C22 134 12 124 12 110 C12 96 21 90 21 84 Z" fill={`url(#${id}-glass-off)`} stroke="rgba(255,255,255,.28)" strokeWidth=".8"/>
+  <path className="bulb-glass-lit" d="M21 84 L47 84 C47 90 56 96 56 110 C56 124 46 134 34 134 C22 134 12 124 12 110 C12 96 21 90 21 84 Z" fill={`url(#${id}-glass-on)`}/>
+  <path className="bulb-filament" d="M31 86 L29 104 M37 86 L39 104 M29 104 C31 108 33 100 34 105 C35 100 37 108 39 104" fill="none" strokeWidth=".9" strokeLinecap="round"/>
+  <path d="M18 100 C18 92 24 88 26 88" fill="none" stroke="rgba(255,255,255,.45)" strokeWidth="1.4" strokeLinecap="round"/>
+  </g>
+  {/* pull cord */}
+  <g className="cord">
+   <path ref={cord.path} fill="none" stroke="#b98a2e" strokeWidth="3.2" strokeLinecap="round"/>
+   <path ref={cord.twist} fill="none" stroke="#6b4a14" strokeWidth="3.2" strokeDasharray="1.3 2.1" opacity=".65"/>
+   <path ref={cord.shine} fill="none" stroke="#ffe7a8" strokeWidth=".8" strokeDasharray="2.1 1.3" opacity=".55"/>
+   <path ref={cord.hit} className="cord-hit" fill="none" stroke="transparent" strokeWidth="22" {...cord.handlers}/>
+   <g ref={cord.knob}>
+    <g className="cord-knob" role="button" tabIndex={0} aria-pressed={on} aria-label={`${name} light ${on?'on':'off'}. Pull the cord to switch it ${on?'off':'on'}.`} {...cord.handlers} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();cord.tug()}}}>
+     <circle r="20" cy="12" fill="transparent"/>
+     <path d="M-4.5 0 L4.5 0 L8 20 Q8 23 5 23 L-5 23 Q-8 23 -8 20 Z" fill={`url(#${id}-knob)`}/>
+     <rect x="-4.5" y="-1.5" width="9" height="2.5" rx="1" fill="#5d4112"/>
+    </g>
    </g>
-  </svg>
- </button>
+  </g>
+ </svg>
 }
 
 export default function StageLights(){
- const [lights,setLights]=useState<Lights>({left:false,right:false}),[ready,setReady]=useState(false),[saving,setSaving]=useState(true);
- const canvas=useRef<HTMLCanvasElement>(null),root=useRef<HTMLDivElement>(null),state=useRef(lights),lens=useRef({left:{x:60,y:47},right:{x:0,y:47}});state.current=lights;
+ const [lights,setLights]=useState<Lights>({left:true,right:true}),[ready,setReady]=useState(false),[saving,setSaving]=useState(true);
+ const root=useRef<HTMLDivElement>(null),current=useRef(lights);current.current=lights;
 
  // ?lights=on|left|right|off previews a setting without saving it.
  useEffect(()=>{const q=new URLSearchParams(location.search).get('lights');if(q&&['on','left','right','off'].includes(q)){setSaving(false);setLights({left:q==='on'||q==='left',right:q==='on'||q==='right'})}else try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&typeof v.left==='boolean'&&typeof v.right==='boolean')setLights(v)}catch{}setReady(true)},[]);
  useEffect(()=>{if(ready&&saving)try{localStorage.setItem(KEY,JSON.stringify(lights))}catch{}},[lights,ready,saving]);
 
- // Beams start at the real lens centre, so they stay attached when the lamp is resized.
- useEffect(()=>{const measure=()=>{const el=root.current;if(!el)return;for(const side of ['left','right'] as Side[]){const lensEl=el.querySelector('.lamp-'+side+' .lamp-lens-off');if(!lensEl)continue;const b=lensEl.getBoundingClientRect(),p={x:b.left+b.width/2,y:b.top+b.height/2};lens.current[side]=p;el.style.setProperty('--'+side+'-x',p.x+'px');el.style.setProperty('--'+side+'-y',p.y+'px')}};measure();addEventListener('resize',measure);return()=>removeEventListener('resize',measure)},[]);
+ // Light starts at the real glass centre, so it stays attached when the fixture is scaled.
+ useEffect(()=>{const measure=()=>{const el=root.current;if(!el)return;for(const side of ['left','right'] as Side[]){const glass=el.querySelector('.bulb-'+side+' .bulb-glass');if(!glass)continue;const b=glass.getBoundingClientRect();if(!b.width)continue;el.style.setProperty('--'+side+'-x',b.left+b.width/2+'px');el.style.setProperty('--'+side+'-y',b.top+b.height/2+'px')}};measure();addEventListener('resize',measure);const t=setTimeout(measure,300);return()=>{removeEventListener('resize',measure);clearTimeout(t)}},[]);
 
- // Dust drifting through the beams, brightest on the beam's axis and near the lamp.
- const anyOn=lights.left||lights.right;
- useEffect(()=>{
-  const el=canvas.current;if(!el||!anyOn)return;
-  const ctx=el.getContext('2d');if(!ctx)return;
-  const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let w=0,h=0,frame=0,last=performance.now();
-  const resize=()=>{const dpr=Math.min(2,devicePixelRatio||1);w=innerWidth;h=innerHeight;el.width=w*dpr;el.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)};resize();addEventListener('resize',resize);
-  const origin=(side:Side)=>({x:lens.current[side].x,y:lens.current[side].y,dx:side==='left'?Math.SQRT1_2:-Math.SQRT1_2,dy:Math.SQRT1_2});
-  const reach=()=>Math.hypot(w,h)*.85;
-  type Mote={side:Side;x:number;y:number;vx:number;vy:number;r:number;phase:number};
-  const spawn=(side:Side,anywhere=true):Mote=>{const o=origin(side),d=(anywhere?Math.random():.05+Math.random()*.2)*reach(),a=(Math.random()*2-1)*HALF_ANGLE,c=Math.cos(a),s=Math.sin(a),dx=o.dx*c-o.dy*s,dy=o.dx*s+o.dy*c;return {side,x:o.x+dx*d,y:o.y+dy*d,vx:(Math.random()-.5)*6,vy:(Math.random()-.3)*5,r:.5+Math.random()*1.4,phase:Math.random()*Math.PI*2}};
-  const motes:Mote[]=[];for(const side of ['left','right'] as Side[])for(let i=0;i<80;i++)motes.push(spawn(side));
-  const brightness=(m:Mote)=>{const o=origin(m.side),px=m.x-o.x,py=m.y-o.y,d=Math.hypot(px,py);if(d<20)return 0;const ang=Math.acos(Math.min(1,(px*o.dx+py*o.dy)/d));if(ang>HALF_ANGLE)return -1;const edge=Math.max(0,1-Math.pow(ang/HALF_ANGLE,2.4)),fall=Math.max(0,1-d/reach());return edge*fall*fall};
-  const draw=(now:number)=>{
-   const dt=Math.min(.05,(now-last)/1000);last=now;ctx.clearRect(0,0,w,h);
-   for(let i=0;i<motes.length;i++){const m=motes[i];if(!state.current[m.side])continue;
-    if(!still){m.phase+=dt*.8;m.x+=(m.vx+Math.sin(m.phase)*3)*dt;m.y+=(m.vy+Math.cos(m.phase*.7)*2.5)*dt}
-    const b=brightness(m);if(b<0||m.x<-10||m.y<-10||m.x>w+10||m.y>h+10){motes[i]=spawn(m.side,false);continue}
-    const alpha=b*(.55+.45*Math.sin(m.phase*2.3+m.r*3))*.7;if(alpha<.02)continue;
-    const g=ctx.createRadialGradient(m.x,m.y,0,m.x,m.y,m.r*2.4);g.addColorStop(0,`rgba(255,238,210,${alpha})`);g.addColorStop(1,'rgba(255,220,170,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(m.x,m.y,m.r*2.4,0,Math.PI*2);ctx.fill()}
-   if(!still&&!document.hidden)frame=requestAnimationFrame(draw);
-  };
-  const wake=()=>{if(!document.hidden&&!still){cancelAnimationFrame(frame);last=performance.now();frame=requestAnimationFrame(draw)}};
-  document.addEventListener('visibilitychange',wake);frame=requestAnimationFrame(draw);
-  return()=>{cancelAnimationFrame(frame);removeEventListener('resize',resize);document.removeEventListener('visibilitychange',wake)};
- },[anyOn]);
-
- const toggle=(side:Side)=>{clickSound(!lights[side]);setLights(l=>({...l,[side]:!l[side]}))};
- const sides=['left','right'] as Side[];
+ const toggle=(side:Side)=>{const next=!current.current[side];clickSound(next);setLights(l=>({...l,[side]:next}))};
+ const sides=['left','right'] as Side[],anyOn=lights.left||lights.right;
  return <div ref={root} className="stage-lights" data-ready={ready} data-any={anyOn}>
   <div className="light-floor" aria-hidden="true"/>
-  <div className="light-map" aria-hidden="true">{sides.map(side=><i key={side} className={`light-cone light-cone-${side}`} data-on={lights[side]}/>)}</div>
-  <div className="light-air" aria-hidden="true">{sides.map(side=><i key={side} className={`light-ray light-ray-${side}`} data-on={lights[side]}/>)}</div>
-  <canvas ref={canvas} className="stage-dust" aria-hidden="true"/>
-  <p className="lights-hint" aria-hidden={anyOn}>It&apos;s dark in here. Tap a lamp in the top corner to switch on the light.</p>
-  {sides.map(side=><Fixture key={side} side={side} on={lights[side]} onToggle={()=>toggle(side)}/>)}
+  <div className="light-map" aria-hidden="true">{sides.map(side=><i key={side} className={`light-glow light-glow-${side}`} data-on={lights[side]}/>)}</div>
+  <p className="lights-hint" aria-hidden={anyOn}>It&apos;s dark in here. Pull a cord at the top to switch on the light.</p>
+  {sides.map(side=><Bulb key={side} side={side} on={lights[side]} onToggle={()=>toggle(side)}/>)}
  </div>
 }
