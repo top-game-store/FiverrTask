@@ -116,3 +116,8 @@ button:focus,button:focus-visible,select:focus,select:focus-visible,a:focus,a:fo
 .list-value .combine-badge{display:inline-flex!important;align-items:center;gap:3px}
 .list-value .combine-badge svg{flex:none;transition:transform .15s}
 .list-value .combine-badge:hover svg{transform:translate(1px,-1px)}
+/* Edit action: pencil tilts and turns gold on hover */
+.row-actions .edit-action{color:var(--muted)}
+.row-actions .edit-action svg{transition:transform .18s ease}
+.row-actions .edit-action:hover{color:var(--purple-text);background:var(--surface-2)}
+.row-actions .edit-action:hover svg{transform:rotate(-12deg) translateY(-1px)}
