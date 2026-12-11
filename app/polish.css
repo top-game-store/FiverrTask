@@ -121,3 +121,8 @@ button:focus,button:focus-visible,select:focus,select:focus-visible,a:focus,a:fo
 .row-actions .edit-action svg{transition:transform .18s ease}
 .row-actions .edit-action:hover{color:var(--purple-text);background:var(--surface-2)}
 .row-actions .edit-action:hover svg{transform:rotate(-12deg) translateY(-1px)}
+
+/* Phones: the month switch sits beside Add project, which shrinks to its icon */
+.month-switch-compact{display:none}
+@media (max-width:640px){.workspace-actions .month-switch-compact{display:flex;margin-left:auto;gap:4px}.month-switch-compact .icon-button{width:30px!important}.month-bar>.month-switch{display:none}.workspace-intro .workspace-actions{width:100%}.workspace-actions .add-project{padding:9px 14px}.month-switch-compact .month-select{padding:0 8px}.month-switch-compact .month-select select{font-size:14px}}
+@media (max-width:389px){.workspace-actions{gap:6px}.workspace-actions .add-project{padding:9px 12px}.month-switch-compact .month-select>svg{display:none}.month-switch-compact .month-select{padding:0 6px}}

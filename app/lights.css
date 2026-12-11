@@ -1,7 +1,7 @@
 /* ───────── Hanging bulbs on the left (dark theme, desktop only) ─────────
    .light-map is black and multiplied over the page, so with both bulbs off nothing shows.
    A lit bulb adds a soft warm pool of light (screen blend) into the map; the page shows through it. */
-.stage-lights{--light-x:34px;--light-y:120px;display:contents}
+.stage-lights{--light-x:34px;--light-y:120px;--fixture-left:8px;display:contents}
 [data-theme=light] .stage-lights{display:none}
 /* Desktop only: hidden on tablets, phones and touch-first screens */
 @media (max-width:1024px),(hover:none),(pointer:coarse){.stage-lights{display:none}}
@@ -11,13 +11,17 @@
 
 .light-map{position:fixed;inset:0;z-index:46;pointer-events:none;background:#000;mix-blend-mode:multiply;isolation:isolate}
 .light-glow{position:absolute;inset:0;mix-blend-mode:screen;opacity:0;transition:opacity .35s ease}
-/* Soft warm white from the cluster, easing gently so even the far right stays easy to read */
-.light-glow{background:radial-gradient(circle farthest-corner at var(--light-x) var(--light-y),#fff8ee 0,#fff5e8 22%,#f6eadb 50%,#e2d6c6 78%,#cbbfb0 100%)}
+/* How much light reaches each part of the page: strong near the bulbs and falling off quickly,
+   then a long gentle tail so the far side stays readable. Warm near the bulbs, more neutral far away. */
+.light-glow{background:radial-gradient(circle farthest-corner at var(--light-x) var(--light-y),#fffaf2 0,#fff4e4 7%,#f8e8d2 18%,#ecdfcd 34%,#ded4c6 55%,#d2c9bd 78%,#c8c0b5 100%)}
+/* Light falling on the wall near the bulbs: a warm patch that fades within a few hundred px */
+.light-wash{position:fixed;inset:0;z-index:47;pointer-events:none;mix-blend-mode:screen;opacity:0;transition:opacity .35s ease;background:radial-gradient(circle at var(--light-x) var(--light-y),rgba(255,206,140,.2) 0,rgba(255,200,130,.11) 90px,rgba(255,196,125,.05) 220px,rgba(255,196,125,.015) 380px,transparent 520px)}
+.light-wash[data-on=true]{opacity:1;animation:bulb-on .5s ease-out}
 .light-glow[data-on=true]{opacity:1;animation:bulb-on .5s ease-out}
 @keyframes bulb-on{0%{opacity:0}12%{opacity:.75}20%{opacity:.35}34%{opacity:.95}100%{opacity:1}}
 
 /* Cord shadows: one per bulb, multiplied into the light map so they take light off the page */
-.cord-shadows{position:absolute;inset:0;width:100%;height:100%;overflow:visible;mix-blend-mode:multiply}
+.cord-shadows{position:absolute;top:0;left:var(--fixture-left);width:100%;height:100%;overflow:visible;mix-blend-mode:multiply}
 .cord-shadows g>g{opacity:.3}
 .cord-shadows path{fill:none;stroke:#2e2620;stroke-width:3.4;stroke-linecap:round}
 .cord-shadows polygon{fill:#2e2620}
@@ -28,7 +32,7 @@
 
 /* The fixtures sit above the darkness. Only the cord and its knob take the pointer. */
 .bulb{position:fixed;top:0;z-index:49;width:120px;height:360px;overflow:visible;pointer-events:none;touch-action:none}
-.bulb-left{left:0}
+.bulb-left{left:var(--fixture-left)}
 .bulb .cord-hit,.bulb .cord-knob{pointer-events:visiblePainted;cursor:grab}
 .bulb .cord-hit:active,.bulb .cord-knob:active{cursor:grabbing}
 .bulb .cord-knob:focus{outline:none}
@@ -39,5 +43,5 @@
 .bulb[data-on=true] .bulb-halo{opacity:1}
 .bulb[data-on=true] .bulb-filament{stroke:#ffb84d}
 
-@media (prefers-reduced-motion:reduce){.light-glow[data-on=true]{animation:none}}
+@media (prefers-reduced-motion:reduce){.light-glow[data-on=true],.light-wash[data-on=true]{animation:none}}
 @media print{.stage-lights{display:none}}

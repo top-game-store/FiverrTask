@@ -156,8 +156,17 @@ export default function StageLights(){
  useEffect(()=>{const q=new URLSearchParams(location.search).get('lights');if(q==='on'||q==='off'){setSaving(false);setOn(q==='on')}else try{const v=localStorage.getItem(KEY);if(v==='on'||v==='off')setOn(v==='on')}catch{}setReady(true)},[]);
  useEffect(()=>{if(ready&&saving)try{localStorage.setItem(KEY,on?'on':'off')}catch{}},[on,ready,saving]);
 
- // The light spreads from the middle of the cluster, measured so it stays right when the fixture is scaled.
- useEffect(()=>{const measure=()=>{const el=root.current;if(!el)return;const glass=[...el.querySelectorAll('.bulb-glass')].map(g=>g.getBoundingClientRect()).filter(b=>b.width);if(!glass.length)return;const x=glass.reduce((s,b)=>s+b.left+b.width/2,0)/glass.length,y=glass.reduce((s,b)=>s+b.top+b.height/2,0)/glass.length;el.style.setProperty('--light-x',x+'px');el.style.setProperty('--light-y',y+'px')};measure();addEventListener('resize',measure);const t=setTimeout(measure,300);return()=>{removeEventListener('resize',measure);clearTimeout(t)}},[]);
+ // The fixture hangs in the middle of the empty gutter left of the page (the cluster is about 70px wide),
+ // and the light spreads from the middle of the cluster. Both are re-measured as the page loads and resizes.
+ useEffect(()=>{
+  const measure=()=>{const el=root.current;if(!el)return;
+   const page=document.querySelector('.topbar')?.getBoundingClientRect(),gutter=page?page.left:0;
+   el.style.setProperty('--fixture-left',Math.max(8,Math.round(gutter/2-35))+'px');
+   const glass=[...el.querySelectorAll('.bulb-glass')].map(g=>g.getBoundingClientRect()).filter(r=>r.width);if(!glass.length)return;
+   el.style.setProperty('--light-x',glass.reduce((t,r)=>t+r.left+r.width/2,0)/glass.length+'px');
+   el.style.setProperty('--light-y',glass.reduce((t,r)=>t+r.top+r.height/2,0)/glass.length+'px')};
+  measure();addEventListener('resize',measure);const timers=[300,1500,4000].map(ms=>setTimeout(measure,ms));
+  return()=>{removeEventListener('resize',measure);timers.forEach(clearTimeout)}},[]);
 
  const toggle=()=>{const next=!current.current;clickSound(next);setOn(next)};
  const cord=useCord(toggle,shadows);
@@ -167,6 +176,7 @@ export default function StageLights(){
    {/* cord shadows on the page: they take light away, so they sit inside the light map */}
    <svg className="cord-shadows"><defs><filter id="cord-shadow-soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter></defs><g ref={shadows} filter="url(#cord-shadow-soft)">{LIGHTS.map((_,i)=><g key={i}><path/><polygon/></g>)}</g></svg>
   </div>
+  <div className="light-wash" data-on={on} aria-hidden="true"/>
   <p className="lights-hint" aria-hidden={on}>It&apos;s dark in here. Pull the cord on the left to switch on the lights.</p>
   <Cluster on={on} cord={cord}/>
  </div>
