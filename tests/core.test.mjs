@@ -23,7 +23,7 @@ import {calendarMonth} from '../lib/calendar.ts';
 test('calendar includes leap day with Monday-first six-week grid',()=>{const cells=calendarMonth(2028,1);assert.equal(cells.length,42);assert.equal(cells[0].getDay(),1);assert.equal(cells.filter(d=>d.getMonth()===1).length,29);assert.equal(cells.find(d=>d.getMonth()===1&&d.getDate()===29).getFullYear(),2028)});
 test('calendar spans year boundaries with consecutive local dates',()=>{const cells=calendarMonth(2027,0);assert.equal(cells[0].getFullYear(),2026);for(let i=1;i<cells.length;i++){const next=new Date(cells[i-1]);next.setDate(next.getDate()+1);assert.equal(cells[i].getTime(),next.getTime())}});
 import {projectFinance,collaboratorNames,cents} from '../lib/projects.ts';
-test('project value subtracts 20 percent platform fee',()=>{assert.deepEqual(projectFinance({price:100,totalAmount:100,combined:false,collaborators:[]}),{total:100,fee:20,net:80,people:1,members:[],share:80})});
+test('project value subtracts 20 percent platform fee',()=>{assert.deepEqual(projectFinance({price:100,totalAmount:100,combined:false,collaborators:[]}),{total:100,fee:20,net:80,people:1,members:[],share:80,memberShares:[],custom:false})});
 test('combined project divides net amount among owner and collaborators',()=>{assert.equal(projectFinance({price:0,totalAmount:100,combined:true,collaborators:['Rafsan']}).share,40);const f=projectFinance({price:0,totalAmount:100,combined:true,collaborators:['Rafsan','Nafisa']});assert.equal(f.people,3);assert.equal(f.share,26.67)});
 test('legacy amounts are gross values and unrelated collaborators do not affect solo work',()=>{assert.equal(projectFinance({price:20}).share,16);assert.equal(projectFinance({price:20,combined:false,collaborators:['Rafsan']}).people,1);assert.equal(cents(1.005),1.01)});
 test('collaborator input trims, deduplicates and excludes current owner',()=>{assert.deepEqual(collaboratorNames(' Rafsan, ,NAFISA, rafsan, Junayed ','junayed'),['Rafsan','NAFISA'])});
@@ -47,3 +47,4 @@ test('monthly figures keep each month separate and carry open work forward',()=>
   assert.equal(monthSummary([done,later],{year:2026,month:2},t('2026-04-01T00:00:00')).completedValue,20);
   assert.equal(projectMonths([done,open],now).length,2);
 });
+test('custom member values leave the remainder to the owner',()=>{const f=projectFinance({price:0,totalAmount:100,combined:true,collaborators:['Rafsan','Nafisa'],shares:[30,10.5]});assert.deepEqual(f.memberShares,[30,10.5]);assert.equal(f.share,39.5);assert.equal(f.custom,true);assert.equal(projectFinance({price:0,totalAmount:100,combined:true,collaborators:['Rafsan'],shares:[1,2]}).share,40)});

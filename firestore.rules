@@ -8,11 +8,12 @@ service cloud.firestore {
         && d.totalAmount is number && d.totalAmount >= 0 && d.totalAmount <= 1000000000
         && d.combined is bool && d.collaborators is list && d.collaborators.size() <= 20
         && ((d.combined && d.collaborators.size() > 0) || (!d.combined && d.collaborators.size() == 0))
-        && d.price <= d.totalAmount);
+        && d.price <= d.totalAmount)
+        && (!d.keys().hasAny(['shares']) || (d.shares is list && d.collaborators is list && d.shares.size() == d.collaborators.size()));
     }
     function validProject() {
       let d = request.resource.data;
-      return d.keys().hasOnly(['id','ownerId','client','profile','price','totalAmount','combined','collaborators','date','time','status','extensions','createdAt','completedAt','sheetUrl','orderId','orderKey'])
+      return d.keys().hasOnly(['id','ownerId','client','profile','price','totalAmount','combined','collaborators','date','time','status','extensions','createdAt','completedAt','sheetUrl','orderId','orderKey','shares'])
         && d.keys().hasAll(['id','ownerId','client','profile','price','date','time','status','extensions'])
         && d.id is int && d.ownerId is string
         && d.client is string && d.client.size() > 0 && d.client.size() <= 80

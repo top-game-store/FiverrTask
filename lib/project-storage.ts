@@ -20,7 +20,8 @@ export async function persistProject(db:Firestore,uid:string,project:Project,ord
       transaction.update(ref,{orderId,orderKey:orderId});
     }else{
       const finance=projectFinance(project);
-      const data={...project,ownerId:uid,orderId,orderKey:orderId,totalAmount:finance.total,price:finance.share,combined:finance.members.length>0,collaborators:finance.members};
+      if(finance.share<0)throw Error('Member values are more than the amount after the fee.');
+      const data={...project,ownerId:uid,orderId,orderKey:orderId,totalAmount:finance.total,price:finance.share,combined:finance.members.length>0,collaborators:finance.members,shares:finance.custom?finance.memberShares:undefined};
       transaction.set(ref,Object.fromEntries(Object.entries(data).filter(([,value])=>value!==undefined)));
     }
   });
