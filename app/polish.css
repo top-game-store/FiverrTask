@@ -104,3 +104,10 @@ button:focus,button:focus-visible,select:focus,select:focus-visible,a:focus,a:fo
 .list-value .combine-badge:hover{text-decoration:underline}
 .row-actions .icon-action::after{background:#f3e7d3;color:#2a2621;opacity:0;box-shadow:0 4px 14px #0004}
 [data-theme=light] .row-actions .icon-action::after{background:#302c27;color:#f8f3eb}
+/* Profile legend: six rows visible, scroll from the seventh; scrollbar matches the site */
+.pie-legend{--row:36px;max-height:calc(var(--row)*6 + 4px*5);overflow-y:auto;overscroll-behavior:contain;padding-right:6px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.pie-legend li{box-sizing:border-box;height:var(--row);padding-top:0;padding-bottom:0}
+.pie-legend::-webkit-scrollbar{width:8px}
+.pie-legend::-webkit-scrollbar-track{background:transparent;margin:4px 0}
+.pie-legend::-webkit-scrollbar-thumb{background:var(--line);border:2px solid var(--surface);border-radius:8px}
+.pie-legend::-webkit-scrollbar-thumb:hover{background:var(--purple-text)}
