@@ -12,7 +12,7 @@ export function rescheduleProject(p:Project,date:string,now=Date.now()){if(p.sta
 
 
 export type MonthKey={year:number;month:number};
-export type MonthSummary={start:number;end:number;added:Project[];completed:Project[];open:Project[];addedValue:number;completedValue:number;openValue:number};
+export type MonthSummary={start:number;end:number;added:Project[];completed:Project[];open:Project[];projects:Project[];addedValue:number;completedValue:number;openValue:number;totalValue:number};
 
 const sum=(list:Project[])=>Math.round(list.reduce((s,p)=>s+projectFinance(p).share,0)*100)/100;
 // When the project was added: createdAt, else the id (Date.now() at creation), else its deadline.
@@ -24,7 +24,7 @@ export function shiftMonth(m:MonthKey,by:number):MonthKey{const d=new Date(m.yea
 export function sameMonth(a:MonthKey,b:MonthKey){return a.year===b.year&&a.month===b.month}
 export function monthLabel(m:MonthKey){return new Date(m.year,m.month,1).toLocaleDateString('en-US',{month:'long',year:'numeric'})}
 
-// Figures for one calendar month: work added and completed inside it, and work still open when it ended.
+// Figures for one calendar month: work completed inside it, work still open when it ended, and their total.
 // For the current month, "open" is measured at `now`, so it matches today's in-progress list.
 export function monthSummary(projects:Project[],m:MonthKey,now=Date.now()):MonthSummary{
   const start=new Date(m.year,m.month,1).getTime(),end=new Date(m.year,m.month+1,1).getTime();
@@ -32,7 +32,8 @@ export function monthSummary(projects:Project[],m:MonthKey,now=Date.now()):Month
   const added=projects.filter(p=>addedAt(p)>=start&&addedAt(p)<end);
   const completed=projects.filter(p=>{const t=finishedAt(p);return t>=start&&t<end});
   const open=projects.filter(p=>addedAt(p)<at&&finishedAt(p)>=at);
-  return {start,end,added,completed,open,addedValue:sum(added),completedValue:sum(completed),openValue:sum(open)};
+  const completedValue=sum(completed),openValue=sum(open);
+  return {start,end,added,completed,open,projects:[...open,...completed],addedValue:sum(added),completedValue,openValue,totalValue:Math.round((completedValue+openValue)*100)/100};
 }
 
 // Every month from the first project up to the current one, newest first.

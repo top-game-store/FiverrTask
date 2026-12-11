@@ -60,7 +60,7 @@ const storedCustom = read('folio-keywords', []), storedHistory = read('folio-rew
 custom = Array.isArray(storedCustom) ? storedCustom.filter(x => typeof x === 'string') : [];
 history = Array.isArray(storedHistory) ? storedHistory.filter(x => x && typeof x.original === 'string' && typeof x.result === 'string').slice(0, 15) : [];
 try {
-  source.value = localStorage.getItem('folio-draft') || '';
+  source.value = ''; localStorage.removeItem('folio-draft');
   document.body.classList.toggle('light', (localStorage.getItem('folio-theme') || 'dark') === 'light');
 } catch {}
 edited(); renderTerms(); renderHistory();

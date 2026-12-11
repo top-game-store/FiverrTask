@@ -41,7 +41,7 @@ test('monthly figures keep each month separate and carry open work forward',()=>
   const now=t('2026-02-15T10:00:00');
   const jan=monthSummary([done,open],{year:2026,month:0},now),feb=monthSummary([done,open],{year:2026,month:1},now);
   assert.deepEqual([jan.completedValue,jan.openValue,jan.addedValue],[100,20,120]);
-  assert.deepEqual([feb.completedValue,feb.openValue,feb.addedValue],[0,20,0]);
+  assert.deepEqual([feb.completedValue,feb.openValue,feb.addedValue,feb.totalValue],[0,20,0,20]);assert.equal(jan.totalValue,120);
   const later={...open,status:'completed',completedAt:t('2026-03-02T10:00:00')};
   assert.equal(monthSummary([done,later],{year:2026,month:1},t('2026-04-01T00:00:00')).openValue,20);
   assert.equal(monthSummary([done,later],{year:2026,month:2},t('2026-04-01T00:00:00')).completedValue,20);

@@ -33,6 +33,10 @@
 .month-today{min-height:34px!important;padding:0 12px!important}
 .month-bar>small{display:flex;align-items:center;gap:6px;color:var(--muted)}
 .expired-text{display:flex;align-items:baseline;gap:10px}
-.expired-text b{font-size:1.55rem;line-height:1.1;letter-spacing:.01em}
+
 .expired-text small{font-size:.8rem;opacity:.8}
 @media (max-width:640px){.month-bar{flex-direction:column;align-items:flex-start}}
+.expired-text{gap:8px;align-items:center}
+.expired-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:.82rem;font-weight:650;letter-spacing:.02em;color:#e8836b;background:#e8836b1f;border:1px solid #e8836b40}
+.expired-text small{font-size:.76rem;color:var(--muted);opacity:1}
+.list-date{white-space:nowrap}
