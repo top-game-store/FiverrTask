@@ -7,7 +7,7 @@ import {useEffect,useRef,useState} from 'react';
 const KEY='fiverrtask-lights-v3';
 
 // Cord geometry, in the fixture's own px (x measured inward from the screen edge).
-const ANCHOR={x:68,y:0},CORD=245,SEGMENTS=16,PULL_MAX=34,PULL_TRIGGER=22,PULL_RESET=8;
+const ANCHOR={x:10,y:0},CORD=245,SEGMENTS=16,PULL_MAX=34,PULL_TRIGGER=22,PULL_RESET=8;
 
 let audio:AudioContext|null=null;
 function clickSound(on:boolean){
@@ -27,7 +27,7 @@ function clickSound(on:boolean){
 type Point={x:number;y:number;px:number;py:number};
 // A hanging cord simulated with Verlet points: gravity, air drag and fixed-length links.
 // The switch lets the cord slide out up to PULL_MAX px; a spring pulls it back, which gives the bounce.
-function useCord(onPull:()=>void){
+function useCord(onPull:()=>void,shadows:React.RefObject<SVGGElement|null>){
  const svg=useRef<SVGSVGElement>(null),path=useRef<SVGPathElement>(null),twist=useRef<SVGPathElement>(null),shine=useRef<SVGPathElement>(null),hit=useRef<SVGPathElement>(null),knob=useRef<SVGGElement>(null);
  const sim=useRef({pts:[] as Point[],ext:0,extV:0,drag:null as null|{x:number;y:number},fired:false,calm:0,frame:0,running:false});
  const pullRef=useRef(onPull);pullRef.current=onPull;
@@ -42,6 +42,19 @@ function useCord(onPull:()=>void){
    for(const el of [path.current,twist.current,shine.current,hit.current])el?.setAttribute('d',d);
    const angle=Math.atan2(end.x-prev.x,end.y-prev.y)*-180/Math.PI;
    knob.current?.setAttribute('transform',`translate(${end.x.toFixed(2)} ${end.y.toFixed(2)}) rotate(${angle.toFixed(2)})`);
+   // Each bulb throws its own shadow of the cord: every point is pushed away from that bulb.
+   const layer=shadows.current;if(!layer)return;
+   const rad=angle*Math.PI/180,cos=Math.cos(rad),sin=Math.sin(rad);
+   const knobPts=KNOB_SHAPE.map(([x,y])=>({x:end.x+x*cos-y*sin,y:end.y+x*sin+y*cos}));
+   LIGHTS.forEach((l,i)=>{
+    const cast=(q:{x:number;y:number})=>({x:q.x+(q.x-l.x)*THROW,y:q.y+(q.y-l.y)*THROW});
+    const c=p.map(cast);let sd=`M${c[0].x.toFixed(1)} ${c[0].y.toFixed(1)}`;
+    for(let j=1;j<c.length-1;j++){const mx=(c[j].x+c[j+1].x)/2,my=(c[j].y+c[j+1].y)/2;sd+=` Q${c[j].x.toFixed(1)} ${c[j].y.toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)}`}
+    sd+=` L${c[c.length-1].x.toFixed(1)} ${c[c.length-1].y.toFixed(1)}`;
+    const g=layer.children[i];if(!g)return;
+    g.children[0]?.setAttribute('d',sd);
+    g.children[1]?.setAttribute('points',knobPts.map(cast).map(q=>`${q.x.toFixed(1)},${q.y.toFixed(1)}`).join(' '));
+   });
   };
   const step=(dt:number)=>{
    const p=s.pts,last=p.length-1;
@@ -86,11 +99,17 @@ function useCord(onPull:()=>void){
 }
 
 // Four small bulbs on their own flexes, at different heights, so they don't touch.
-const BULBS=[{x:12,drop:38},{x:26,drop:118},{x:40,drop:72},{x:54,drop:160}];
-const BULB_SCALE=.5;
+const BULBS=[{x:24,drop:40},{x:36,drop:120},{x:48,drop:75},{x:60,drop:160}];
+const BULB_SCALE=.45;
+// Glass centre of each bulb (the drawing's glass is centred at 34,110 and hangs from 34,58).
+const LIGHTS=BULBS.map(b=>({x:b.x,y:b.drop+(110-58)*BULB_SCALE}));
+// How far a shadow is thrown past the cord, relative to the cord's distance from the bulb.
+// The cord hangs a little nearer the wall than the bulbs, so its shadow lands just beyond it.
+const THROW=.55;
+const KNOB_SHAPE=[[-4.5,0],[4.5,0],[8,20],[5,23],[-5,23],[-8,20]];
 
-function Cluster({on,onToggle}:{on:boolean;onToggle:()=>void}){
- const id='bulbs',cord=useCord(onToggle);
+function Cluster({on,cord}:{on:boolean;cord:ReturnType<typeof useCord>}){
+ const id='bulbs';
  return <svg ref={cord.svg} data-side="left" className="bulb bulb-left" data-on={on} viewBox="0 0 120 360" width="120" height="360">
   <defs>
    <linearGradient id={`${id}-socket`} x1="0" x2="1"><stop offset="0" stopColor="#0d0e10"/><stop offset=".35" stopColor="#3a3c41"/><stop offset=".55" stopColor="#1a1b1e"/><stop offset="1" stopColor="#09090b"/></linearGradient>
@@ -131,7 +150,7 @@ function Cluster({on,onToggle}:{on:boolean;onToggle:()=>void}){
 
 export default function StageLights(){
  const [on,setOn]=useState(true),[ready,setReady]=useState(false),[saving,setSaving]=useState(true);
- const root=useRef<HTMLDivElement>(null),current=useRef(on);current.current=on;
+ const root=useRef<HTMLDivElement>(null),current=useRef(on),shadows=useRef<SVGGElement>(null);current.current=on;
 
  // ?lights=on|off previews a setting without saving it.
  useEffect(()=>{const q=new URLSearchParams(location.search).get('lights');if(q==='on'||q==='off'){setSaving(false);setOn(q==='on')}else try{const v=localStorage.getItem(KEY);if(v==='on'||v==='off')setOn(v==='on')}catch{}setReady(true)},[]);
@@ -141,10 +160,14 @@ export default function StageLights(){
  useEffect(()=>{const measure=()=>{const el=root.current;if(!el)return;const glass=[...el.querySelectorAll('.bulb-glass')].map(g=>g.getBoundingClientRect()).filter(b=>b.width);if(!glass.length)return;const x=glass.reduce((s,b)=>s+b.left+b.width/2,0)/glass.length,y=glass.reduce((s,b)=>s+b.top+b.height/2,0)/glass.length;el.style.setProperty('--light-x',x+'px');el.style.setProperty('--light-y',y+'px')};measure();addEventListener('resize',measure);const t=setTimeout(measure,300);return()=>{removeEventListener('resize',measure);clearTimeout(t)}},[]);
 
  const toggle=()=>{const next=!current.current;clickSound(next);setOn(next)};
+ const cord=useCord(toggle,shadows);
  return <div ref={root} className="stage-lights" data-ready={ready} data-any={on}>
   <div className="light-floor" aria-hidden="true"/>
-  <div className="light-map" aria-hidden="true"><i className="light-glow" data-on={on}/></div>
+  <div className="light-map" aria-hidden="true"><i className="light-glow" data-on={on}/>
+   {/* cord shadows on the page: they take light away, so they sit inside the light map */}
+   <svg className="cord-shadows"><defs><filter id="cord-shadow-soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter></defs><g ref={shadows} filter="url(#cord-shadow-soft)">{LIGHTS.map((_,i)=><g key={i}><path/><polygon/></g>)}</g></svg>
+  </div>
   <p className="lights-hint" aria-hidden={on}>It&apos;s dark in here. Pull the cord on the left to switch on the lights.</p>
-  <Cluster on={on} onToggle={toggle}/>
+  <Cluster on={on} cord={cord}/>
  </div>
 }

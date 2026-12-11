@@ -1,8 +1,10 @@
-/* ───────── Hanging bulbs on the left (dark theme only) ─────────
+/* ───────── Hanging bulbs on the left (dark theme, desktop only) ─────────
    .light-map is black and multiplied over the page, so with both bulbs off nothing shows.
    A lit bulb adds a soft warm pool of light (screen blend) into the map; the page shows through it. */
 .stage-lights{--light-x:34px;--light-y:120px;display:contents}
 [data-theme=light] .stage-lights{display:none}
+/* Desktop only: hidden on tablets, phones and touch-first screens */
+@media (max-width:1024px),(hover:none),(pointer:coarse){.stage-lights{display:none}}
 
 /* Solid page colour behind everything, so the light always lands on something */
 .light-floor{position:fixed;inset:0;z-index:-1;background:var(--bg);pointer-events:none}
@@ -13,6 +15,12 @@
 .light-glow{background:radial-gradient(circle farthest-corner at var(--light-x) var(--light-y),#fff8ee 0,#fff5e8 22%,#f6eadb 50%,#e2d6c6 78%,#cbbfb0 100%)}
 .light-glow[data-on=true]{opacity:1;animation:bulb-on .5s ease-out}
 @keyframes bulb-on{0%{opacity:0}12%{opacity:.75}20%{opacity:.35}34%{opacity:.95}100%{opacity:1}}
+
+/* Cord shadows: one per bulb, multiplied into the light map so they take light off the page */
+.cord-shadows{position:absolute;inset:0;width:100%;height:100%;overflow:visible;mix-blend-mode:multiply}
+.cord-shadows g>g{opacity:.3}
+.cord-shadows path{fill:none;stroke:#2e2620;stroke-width:3.4;stroke-linecap:round}
+.cord-shadows polygon{fill:#2e2620}
 
 /* Shown only in the dark, so people know where the switches are */
 .lights-hint{position:fixed;z-index:48;pointer-events:none;left:50%;top:46%;transform:translate(-50%,-50%);width:min(90vw,420px);margin:0;text-align:center;font-size:.95rem;line-height:1.6;color:rgba(255,232,200,.5);opacity:0;transition:opacity .6s ease}
@@ -25,13 +33,11 @@
 .bulb .cord-hit:active,.bulb .cord-knob:active{cursor:grabbing}
 .bulb .cord-knob:focus{outline:none}
 .bulb .cord-knob:focus-visible path{stroke:#ffe7a8;stroke-width:1}
-.bulb .cord{filter:drop-shadow(0 2px 2px rgba(0,0,0,.45))}
 .bulb-glass-lit,.bulb-halo{opacity:0;transition:opacity .35s ease}
 .bulb-filament{stroke:#8d9096;transition:stroke .35s ease}
 .bulb[data-on=true] .bulb-glass-lit{opacity:1}
 .bulb[data-on=true] .bulb-halo{opacity:1}
 .bulb[data-on=true] .bulb-filament{stroke:#ffb84d}
 
-@media (max-width:720px){.bulb{width:66px;height:198px}}
 @media (prefers-reduced-motion:reduce){.light-glow[data-on=true]{animation:none}}
 @media print{.stage-lights{display:none}}
