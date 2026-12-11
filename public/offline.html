@@ -5,8 +5,33 @@
 
 button,.badge,#online{display:inline-flex;align-items:center;justify-content:center;gap:8px}button svg,.badge svg,#online svg{width:16px;height:16px;display:block;flex-shrink:0}#terms{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0 18px}.keyword-chip{padding:4px 9px;background:var(--tint);color:var(--accent);border:1px solid var(--line);border-radius:8px;font-size:13px}.badge svg{width:14px;height:14px}.editor-footer .primary{font-size:14px}
 </style></head><body><main><header><div class="brand">Fiverr<span>Task</span></div><span class="badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>Offline ready</span><div class="actions"><button id="theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>Theme</button><button id="install"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5"/></svg>Install app</button></div></header><nav><div><h1>Message rewriter</h1><p>Paste, rewrite and copy. Works without internet.</p></div></nav><details class="offline-options" id="formatting"><summary>Formatting options</summary><div class="options"><label><input id="live" type="checkbox" checked>Live preview</label><label><input id="preserve" type="checkbox" checked>Preserve links</label><label><input id="random" type="checkbox">Random dash</label><button id="clear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>Clear message</button><button id="download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5"/></svg>Download .txt</button></div></details><div class="editors"><section class="editor"><div class="editor-title"><h2>Your message</h2><button id="paste"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg>Paste</button></div><textarea id="source" aria-label="Your message" placeholder="Type or paste your message" maxlength="30000"></textarea><div class="editor-footer"><span id="count">0 words | 0 characters</span><button class="primary" id="rewrite">Rewrite<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button></div></section><section class="editor"><div class="editor-title"><h2>Rewritten message</h2><button id="copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V3H3v13h5"/></svg>Copy</button></div><textarea id="result" aria-label="Rewritten message" readonly placeholder="Rewritten text appears here"></textarea><div class="editor-footer"><span id="replacements">0 replacements</span><span>On your device</span></div></section></div><div class="status" id="status" role="status"></div><details><summary>Keywords & history</summary><div class="options"><input type="text" id="keyword" aria-label="Custom keyword" placeholder="Add keyword" maxlength="80"><button id="add">Add keyword</button><button id="reset">Reset custom keywords</button></div><div id="terms"></div><h2>Saved messages</h2><div id="history"></div></details><p class="notice">Keyword formatting runs on your device. Review before sending. Projects and sign-in need an internet connection.</p><a href="/" id="online">Back to online workspace<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a><footer><span>FiverrTask | Your freelance workspace</span><span>Made by Junayed Hossain</span></footer></main><dialog id="install-help"><h2>Install FiverrTask</h2><p>iPhone / iPad: open in Safari, tap Share, then Add to Home Screen. Android / desktop: open the browser menu and choose Install app or Add to Home Screen.</p><button id="close-help">Got it</button></dialog><script>
-function keywordPattern(keywords) { return new RegExp([...new Set(keywords.map(k => k.trim()).filter(Boolean))].sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') || '(?!)', 'gi'); }
-function rewriteMessage(text, keywords, random = false, preserveUrls = true, skip = []) { const found = [], parts = []; const pattern = keywordPattern(keywords); const output = text.split(/(https?:\/\/[^\s]+)/gi).map(part => { if (preserveUrls && /^https?:\/\//i.test(part)) {
+const escapeRegex = (k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function cleanKeywords(keywords) { return [...new Set(keywords.map(k => k.trim()).filter(Boolean))].sort((a, b) => b.length - a.length); }
+function keywordPattern(keywords) { return new RegExp(cleanKeywords(keywords).map(escapeRegex).join('|') || '(?!)', 'gi'); }
+// Hyphenate a matched keyword, plus every other keyword nested inside it (email + mail -> e-m-ail).
+function hyphenate(match, keywords, random) {
+    const lower = match.toLowerCase(), cuts = new Set();
+    for (const k of keywords) {
+        const key = k.toLowerCase();
+        if (key === '@' || key.length < 2)
+            continue;
+        for (let at = lower.indexOf(key); at !== -1; at = lower.indexOf(key, at + 1)) {
+            const pos = random ? Math.floor(Math.random() * (key.length - 1)) + 1 : 1;
+            cuts.add(at + pos);
+        }
+    }
+    if (!cuts.size)
+        cuts.add(1);
+    let out = '', last = 0;
+    for (const cut of [...cuts].sort((a, b) => a - b)) {
+        if (cut <= 0 || cut >= match.length)
+            continue;
+        out += match.slice(last, cut) + '-';
+        last = cut;
+    }
+    return out + match.slice(last);
+}
+function rewriteMessage(text, keywords, random = false, preserveUrls = true, skip = []) { const found = [], parts = []; const list = cleanKeywords(keywords); const pattern = keywordPattern(list); const output = text.split(/(https?:\/\/[^\s]+)/gi).map(part => { if (preserveUrls && /^https?:\/\//i.test(part)) {
     parts.push({ text: part });
     return part;
 } let cursor = 0; const rewritten = part.replace(pattern, (match, offset) => { if (offset > cursor)
@@ -14,7 +39,7 @@ function rewriteMessage(text, keywords, random = false, preserveUrls = true, ski
     parts.push({ text: match });
     cursor = offset + match.length;
     return match;
-} found.push(match.toLowerCase()); const pos = random ? Math.floor(Math.random() * Math.max(1, match.length - 1)) + 1 : 1; const replacement = match === '@' ? 'AT' : match.slice(0, pos) + '-' + match.slice(pos); parts.push({ text: replacement, original: match }); cursor = offset + match.length; return replacement; }); if (cursor < part.length)
+} found.push(match.toLowerCase()); const replacement = match === '@' ? 'AT' : hyphenate(match, list.filter(k => !skip.includes(k.toLowerCase()) || k.toLowerCase() === match.toLowerCase()), random); parts.push({ text: replacement, original: match }); cursor = offset + match.length; return replacement; }); if (cursor < part.length)
     parts.push({ text: part.slice(cursor) }); return rewritten; }).join(''); return { text: output, found: [...new Set(found)], count: found.length, parts }; }
 function contactWarnings(text) { return [...(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/i.test(text) ? ['Email address detected'] : []), ...(/(?:\+?\d[\d ()-]{5,}\d)/.test(text) ? ['Possible phone number detected'] : [])]; }
 

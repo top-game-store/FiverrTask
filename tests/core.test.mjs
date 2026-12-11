@@ -8,7 +8,7 @@ test('urgency changes at 72h, 24h, and overdue boundaries',()=>{const end=deadli
 test('date-only deadline ends at 23:59:59',()=>assert.equal(new Date(deadline({...p,time:''})).getHours(),23));
 test('day extension preserves time and handles month rollover',()=>{const result=extendProject({...p,date:'2026-11-30'},'days',2,'','');assert.equal(result.date,'2026-12-02');assert.equal(result.time,'12:00');assert.equal(result.extensions,1)});
 test('custom extension permits same-day later time and rejects earlier times',()=>{assert.equal(extendProject(p,'date',0,p.date,'13:00').time,'13:00');assert.throws(()=>extendProject(p,'date',0,p.date,'11:00'));assert.throws(()=>extendProject(p,'days',0,'',''))});
-test('rewriter matches CSV terms case-insensitively without nested replacements',()=>{const r=rewriteMessage('EMAIL mail Pay paypal @', ['mail','email','pay','paypal','@']);assert.equal(r.text,'E-MAIL m-ail P-ay p-aypal AT');assert.equal(r.count,5)});
+test('rewriter hyphenates every nested keyword inside a longer match',()=>{const r=rewriteMessage('EMAIL mail Pay paypal @ telephone', ['mail','email','pay','paypal','@','phone','telephone']);assert.equal(r.text,'E-M-AIL m-ail P-ay p-aypal AT t-elep-hone');assert.equal(r.count,6)});
 test('rewriter preserves urls and whitespace; can disable url preservation',()=>{assert.equal(rewriteMessage('pay\nhttps://paypal.com', ['pay','paypal']).text,'p-ay\nhttps://paypal.com');assert.equal(rewriteMessage('https://paypal.com',['paypal'],false,false).text,'https://p-aypal.com')});
 test('keywords with regex characters remain literal',()=>assert.equal(rewriteMessage('a+b price',['a+b']).text,'a-+b price'));
 test('contact detection',()=>assert.equal(contactWarnings('Email a@b.com or +880 1712 345678').length,2));
@@ -33,3 +33,17 @@ test('CSV export neutralizes spreadsheet formula injection',()=>{for(const value
 import {normalizeSheetUrl,safeSheetUrl} from '../lib/links.ts';
 test('sheet URLs normalize and preserve query strings',()=>{assert.equal(normalizeSheetUrl(' https://docs.google.com/spreadsheets/d/abc?edit=1 '),'https://docs.google.com/spreadsheets/d/abc?edit=1');assert.equal(normalizeSheetUrl(''),'');assert.equal(normalizeSheetUrl('http://example.com'),'http://example.com/')});
 test('sheet URLs reject unsafe schemes, credentials and oversized values',()=>{for(const value of ['javascript:alert(1)','data:text/html,test','https://user:pass@example.com','https://example.com/'+ 'a'.repeat(2048)])assert.throws(()=>normalizeSheetUrl(value));assert.equal(safeSheetUrl('javascript:alert(1)'),'')});
+import {monthSummary,projectMonths} from '../lib/projects.ts';
+test('monthly figures keep each month separate and carry open work forward',()=>{
+  const t=s=>new Date(s).getTime();
+  const done={...p,id:1,price:125,date:'2026-01-20',createdAt:t('2026-01-05T10:00:00'),status:'completed',completedAt:t('2026-01-25T10:00:00')};
+  const open={...p,id:2,price:25,date:'2026-01-28',createdAt:t('2026-01-10T10:00:00')};
+  const now=t('2026-02-15T10:00:00');
+  const jan=monthSummary([done,open],{year:2026,month:0},now),feb=monthSummary([done,open],{year:2026,month:1},now);
+  assert.deepEqual([jan.completedValue,jan.openValue,jan.addedValue],[100,20,120]);
+  assert.deepEqual([feb.completedValue,feb.openValue,feb.addedValue],[0,20,0]);
+  const later={...open,status:'completed',completedAt:t('2026-03-02T10:00:00')};
+  assert.equal(monthSummary([done,later],{year:2026,month:1},t('2026-04-01T00:00:00')).openValue,20);
+  assert.equal(monthSummary([done,later],{year:2026,month:2},t('2026-04-01T00:00:00')).completedValue,20);
+  assert.equal(projectMonths([done,open],now).length,2);
+});

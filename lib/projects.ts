@@ -9,3 +9,36 @@ export function timeParts(ms:number){let seconds=Math.floor(Math.abs(ms)/1000);c
 export function urgency(p:Project,now:number){if(p.status==='completed')return 'done';const ms=deadline(p)-now;return ms<0?'overdue':ms<86400000?'critical':ms<3*86400000?'soon':'normal'}
 export function extendProject(p:Project,mode:string,days:number,date:string,time:string){let nextDate=date;if(mode==='days'){if(!Number.isInteger(days)||days<1||days>3650)throw Error('Enter between 1 and 3650 days.');const d=new Date(`${p.date}T12:00:00`);d.setDate(d.getDate()+days);nextDate=localDate(d);time=p.time}const next={...p,date:nextDate,time,extensions:p.extensions+1};if(!Number.isFinite(deadline(next))||deadline(next)<=deadline(p))throw Error('Choose a deadline later than the current one.');return next}
 export function rescheduleProject(p:Project,date:string,now=Date.now()){if(p.status!=='pending')throw Error('Only active projects can be rescheduled.');if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('Choose a valid date.');const check=new Date(date+'T12:00:00');if(!Number.isFinite(check.getTime())||localDate(check)!==date)throw Error('Choose a valid date.');const next={...p,date};if(deadline(next)<=now)throw Error('That deadline is already in the past. Choose a future day.');return {...next,extensions:p.extensions+(date!==p.date&&deadline(next)>deadline(p)?1:0)}}
+
+
+export type MonthKey={year:number;month:number};
+export type MonthSummary={start:number;end:number;added:Project[];completed:Project[];open:Project[];addedValue:number;completedValue:number;openValue:number};
+
+const sum=(list:Project[])=>Math.round(list.reduce((s,p)=>s+projectFinance(p).share,0)*100)/100;
+// When the project was added: createdAt, else the id (Date.now() at creation), else its deadline.
+export function addedAt(p:Project){return p.createdAt??(p.id>1e12?p.id:deadline(p))}
+// When the project was finished: completedAt, else its deadline for legacy records.
+export function finishedAt(p:Project){return p.status==='completed'?p.completedAt??deadline(p):Infinity}
+export function monthKey(time:number):MonthKey{const d=new Date(time);return {year:d.getFullYear(),month:d.getMonth()}}
+export function shiftMonth(m:MonthKey,by:number):MonthKey{const d=new Date(m.year,m.month+by,1);return {year:d.getFullYear(),month:d.getMonth()}}
+export function sameMonth(a:MonthKey,b:MonthKey){return a.year===b.year&&a.month===b.month}
+export function monthLabel(m:MonthKey){return new Date(m.year,m.month,1).toLocaleDateString('en-US',{month:'long',year:'numeric'})}
+
+// Figures for one calendar month: work added and completed inside it, and work still open when it ended.
+// For the current month, "open" is measured at `now`, so it matches today's in-progress list.
+export function monthSummary(projects:Project[],m:MonthKey,now=Date.now()):MonthSummary{
+  const start=new Date(m.year,m.month,1).getTime(),end=new Date(m.year,m.month+1,1).getTime();
+  const at=Math.min(end,now);
+  const added=projects.filter(p=>addedAt(p)>=start&&addedAt(p)<end);
+  const completed=projects.filter(p=>{const t=finishedAt(p);return t>=start&&t<end});
+  const open=projects.filter(p=>addedAt(p)<at&&finishedAt(p)>=at);
+  return {start,end,added,completed,open,addedValue:sum(added),completedValue:sum(completed),openValue:sum(open)};
+}
+
+// Every month from the first project up to the current one, newest first.
+export function projectMonths(projects:Project[],now=Date.now()):MonthKey[]{
+  const current=monthKey(now);let first=current;
+  for(const p of projects){const k=monthKey(Math.min(addedAt(p),finishedAt(p)));if(k.year<first.year||k.year===first.year&&k.month<first.month)first=k}
+  const list:MonthKey[]=[];for(let m=current;;m=shiftMonth(m,-1)){list.push(m);if(sameMonth(m,first)||list.length>240)break}
+  return list;
+}
