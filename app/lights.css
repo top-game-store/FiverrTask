@@ -45,3 +45,9 @@
 
 @media (prefers-reduced-motion:reduce){.light-glow[data-on=true],.light-wash[data-on=true]{animation:none}}
 @media print{.stage-lights{display:none}}
+
+/* Moths round the bulbs and fireflies in the dark (drawn by night-life.tsx) */
+.firefly-light{position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:screen;pointer-events:none}
+.night-life{position:fixed;inset:0;width:100vw;height:100vh;z-index:50;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.night-life,.firefly-light{display:none}}
+@media print{.night-life,.firefly-light{display:none}}

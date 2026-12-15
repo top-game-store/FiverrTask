@@ -1,5 +1,6 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
+import NightLife from './night-life';
 
 // Four small hanging bulbs on the left, switched together by one pull cord.
 // The page is seen through a "light map": black where no light reaches, soft warm light around a lit bulb.
@@ -150,7 +151,7 @@ function Cluster({on,cord}:{on:boolean;cord:ReturnType<typeof useCord>}){
 
 export default function StageLights(){
  const [on,setOn]=useState(true),[ready,setReady]=useState(false),[saving,setSaving]=useState(true);
- const root=useRef<HTMLDivElement>(null),current=useRef(on),shadows=useRef<SVGGElement>(null);current.current=on;
+ const root=useRef<HTMLDivElement>(null),current=useRef(on),shadows=useRef<SVGGElement>(null),fireflyLight=useRef<HTMLCanvasElement>(null);current.current=on;
 
  // ?lights=on|off previews a setting without saving it.
  useEffect(()=>{const q=new URLSearchParams(location.search).get('lights');if(q==='on'||q==='off'){setSaving(false);setOn(q==='on')}else try{const v=localStorage.getItem(KEY);if(v==='on'||v==='off')setOn(v==='on')}catch{}setReady(true)},[]);
@@ -173,11 +174,13 @@ export default function StageLights(){
  return <div ref={root} className="stage-lights" data-ready={ready} data-any={on}>
   <div className="light-floor" aria-hidden="true"/>
   <div className="light-map" aria-hidden="true"><i className="light-glow" data-on={on}/>
+   <canvas ref={fireflyLight} className="firefly-light"/>
    {/* cord shadows on the page: they take light away, so they sit inside the light map */}
    <svg className="cord-shadows"><defs><filter id="cord-shadow-soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter></defs><g ref={shadows} filter="url(#cord-shadow-soft)">{LIGHTS.map((_,i)=><g key={i}><path/><polygon/></g>)}</g></svg>
   </div>
   <div className="light-wash" data-on={on} aria-hidden="true"/>
   <p className="lights-hint" aria-hidden={on}>It&apos;s dark in here. Pull the cord on the left to switch on the lights.</p>
   <Cluster on={on} cord={cord}/>
+  <NightLife on={on} glow={fireflyLight}/>
  </div>
 }
