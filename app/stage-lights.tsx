@@ -169,6 +169,19 @@ export default function StageLights(){
   measure();addEventListener('resize',measure);const timers=[300,1500,4000].map(ms=>setTimeout(measure,ms));
   return()=>{removeEventListener('resize',measure);timers.forEach(clearTimeout)}},[]);
 
+// In the dark nothing on the page can be clicked or reached with the keyboard, so nothing is pressed by mistake.
+ // Only the pull cord stays live. Whatever is added to the page meanwhile (a dialog, a toast) is shut off too.
+ useEffect(()=>{
+  const el=root.current;if(!el||on)return;
+  const release=()=>document.querySelectorAll("[data-dark-inert]").forEach(c=>{c.removeAttribute("inert");c.removeAttribute("data-dark-inert")});
+  // Only while the bulbs are actually showing (dark theme, desktop); otherwise the page must work as normal.
+  const shut=()=>{if(!el.querySelector(".bulb")?.getClientRects().length){release();return}
+   for(const c of document.body.children)if(!c.contains(el)&&!c.hasAttribute("inert")){c.setAttribute("inert","");c.setAttribute("data-dark-inert","")}};
+  shut();(document.activeElement as HTMLElement|null)?.blur?.();
+  const watch=new MutationObserver(shut);watch.observe(document.body,{childList:true});watch.observe(document.documentElement,{attributes:true});addEventListener("resize",shut);
+  return()=>{watch.disconnect();removeEventListener("resize",shut);release()};
+ },[on]);
+
  const toggle=()=>{const next=!current.current;clickSound(next);setOn(next)};
  const cord=useCord(toggle,shadows);
  return <div ref={root} className="stage-lights" data-ready={ready} data-any={on}>
@@ -179,7 +192,6 @@ export default function StageLights(){
    <svg className="cord-shadows"><defs><filter id="cord-shadow-soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter></defs><g ref={shadows} filter="url(#cord-shadow-soft)">{LIGHTS.map((_,i)=><g key={i}><path/><polygon/></g>)}</g></svg>
   </div>
   <div className="light-wash" data-on={on} aria-hidden="true"/>
-  <p className="lights-hint" aria-hidden={on}>It&apos;s dark in here. Pull the cord on the left to switch on the lights.</p>
   <Cluster on={on} cord={cord}/>
   <NightLife on={on} glow={fireflyLight}/>
  </div>
