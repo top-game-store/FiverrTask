@@ -6,13 +6,20 @@ import {useEffect,useRef} from 'react';
 // `bodies` sits on top and draws the insects themselves.
 
 type Moth={bulb:number;angle:number;spin:number;radius:number;target:number;size:number;age:number;life:number;flap:number;x:number;y:number;leaving:number;dir:number};
-type Fly={x:number;y:number;heading:number;speed:number;turn:number;wait:number;phase:number;glow:number;reach:number};
+// depth: 1 is near the screen (bigger, brighter), smaller values are further away.
+type Fly={x:number;y:number;vx:number;vy:number;tx:number;ty:number;depth:number;wait:number;phase:number;pattern:number[][];glow:number;bob:number};
 
-const MAX_MOTHS=5,FLY_DENSITY=1/65000;
+const MAX_MOTHS=5,FLY_DENSITY=1/45000;
 const rand=(a:number,b:number)=>a+Math.random()*(b-a);
-// A firefly's flash: rises, holds, fades, then the next one comes after a dark pause.
-const RISE=.7,HOLD=.5,FALL=1.3;
-function flash(t:number){if(t<RISE)return Math.sin(t/RISE*Math.PI/2)**2;if(t<RISE+HOLD)return 1;if(t<RISE+HOLD+FALL)return Math.cos((t-RISE-HOLD)/FALL*Math.PI/2)**2;return 0}
+// Firefly flashes, as [time, brightness] keyframes in seconds: most give one quick flash,
+// some a double flash, a few glow slowly. Between flashes they are dark.
+const PATTERNS=[
+ [[0,0],[.12,1],[.26,1],[.62,0]],
+ [[0,0],[.1,1],[.2,.9],[.38,0],[.55,0],[.65,1],[.75,.9],[1.05,0]],
+ [[0,0],[.5,.85],[1.1,1],[2,0]],
+];
+function pick(){const p=Math.random();return PATTERNS[p<.55?0:p<.85?1:2]}
+function sample(k:number[][],t:number){for(let i=1;i<k.length;i++)if(t<=k[i][0]){const [t0,v0]=k[i-1],[t1,v1]=k[i],u=(t-t0)/(t1-t0);return v0+(v1-v0)*u*u*(3-2*u)}return 0}
 
 export default function NightLife({on,glow}:{on:boolean;glow:React.RefObject<HTMLCanvasElement|null>}){
  const bodies=useRef<HTMLCanvasElement>(null),lit=useRef(on);lit.current=on;
@@ -22,10 +29,10 @@ export default function NightLife({on,glow}:{on:boolean;glow:React.RefObject<HTM
   const gc=g.getContext('2d'),bc=b.getContext('2d');if(!gc||!bc)return;
   let w=0,h=0,dpr=1,frame=0,timer=0,last=performance.now(),dark=0,offFor=0;
   const moths:Moth[]=[],flies:Fly[]=[];let bulbs:{x:number;y:number}[]=[],seen=0,nextMoth=rand(.5,2);
-  const newFly=():Fly=>({x:rand(0,w),y:rand(0,h),heading:rand(0,Math.PI*2),speed:rand(10,26),turn:0,wait:rand(0,4),phase:-1,glow:0,reach:rand(70,115)});
+  const newFly=():Fly=>{const x=rand(0,w),y=rand(0,h);return {x,y,vx:0,vy:0,tx:x,ty:y,depth:rand(.45,1),wait:rand(0,2.5),phase:-1,pattern:pick(),glow:0,bob:rand(0,9)}};
   const size=()=>{dpr=Math.min(2,devicePixelRatio||1);w=innerWidth;h=innerHeight;
    for(const c of [g,b]){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}
-   const want=Math.max(12,Math.min(26,Math.round(w*h*FLY_DENSITY)));while(flies.length<want)flies.push(newFly());flies.length=want};
+   const want=Math.max(16,Math.min(36,Math.round(w*h*FLY_DENSITY)));while(flies.length<want)flies.push(newFly());flies.length=want};
   const findBulbs=()=>{bulbs=[...document.querySelectorAll('.bulb-glass')].map(e=>e.getBoundingClientRect()).filter(r=>r.width).map(r=>({x:r.left+r.width/2,y:r.top+r.height/2}))};
   size();findBulbs();addEventListener('resize',size);
 
@@ -48,31 +55,39 @@ export default function NightLife({on,glow}:{on:boolean;glow:React.RefObject<HTM
     const jx=rand(-1.4,1.4),jy=rand(-1.4,1.4);
     m.x=c.x+Math.cos(m.angle)*m.radius+jx;m.y=c.y+Math.sin(m.angle)*m.radius*.75+jy;
     if(m.leaving>1.6||m.x<-20||m.y<-20||m.x>w+20||m.y>h+20)moths.splice(i,1)}
-   // Fireflies wander slowly with gentle turns and flash at their own pace.
-   // After the lights go out nothing shows for a few seconds; then fireflies come one or two at a time.
+   // Fireflies: soon after the lights go out the first one or two appear, then more join every second or so.
    offFor=lit.current?0:offFor+dt;
-   const awake=offFor<3.5?0:Math.min(flies.length,1+Math.floor((offFor-3.5)/2.2));
-   flies.forEach((f,i)=>{if(i>=awake&&f.phase<0)f.wait=Math.max(f.wait,rand(.2,1.6))});
+   const awake=offFor<1.5?0:Math.min(flies.length,2+Math.floor((offFor-1.5)/1.1));
+   flies.forEach((f,i)=>{if(i>=awake&&f.phase<0)f.wait=Math.max(f.wait,rand(.1,.9))});
    for(const f of flies){
-    f.turn+=rand(-1,1)*dt*2.2;f.turn*=.96;f.heading+=f.turn*dt;
-    f.x+=Math.cos(f.heading)*f.speed*dt;f.y+=Math.sin(f.heading)*f.speed*dt*.8+Math.sin(now/900+f.reach)*dt*4;
-    const pad=40;if(f.x<-pad)f.x=w+pad;if(f.x>w+pad)f.x=-pad;if(f.y<-pad)f.y=h+pad;if(f.y>h+pad)f.y=-pad;
-    if(f.phase<0){if((f.wait-=dt)<=0)f.phase=0}else{f.phase+=dt;if(f.phase>RISE+HOLD+FALL){f.phase=-1;f.wait=rand(1,4);if(Math.random()<.35){f.x=rand(0,w);f.y=rand(0,h)}}}
-    f.glow=f.phase<0?0:flash(f.phase)}
+    // Slow, drifting flight towards a loose goal that keeps changing; they hover and bob, and rise a little while lit.
+    if(Math.hypot(f.tx-f.x,f.ty-f.y)<20||Math.random()<dt*.15){f.tx=f.x+rand(-160,160);f.ty=f.y+rand(-90,90)}
+    const sp=(9+12*f.depth),ax=(f.tx-f.x),ay=(f.ty-f.y),d=Math.hypot(ax,ay)||1;
+    f.vx+=(ax/d*sp-f.vx)*dt*.8;f.vy+=(ay/d*sp*.7-f.vy)*dt*.8;
+    f.bob+=dt*rand(1.6,2.4);
+    f.x+=f.vx*dt;f.y+=(f.vy+Math.sin(f.bob)*6-f.glow*10)*dt;
+    const pad=40;if(f.x<-pad){f.x=w+pad;f.tx=f.x}if(f.x>w+pad){f.x=-pad;f.tx=f.x}if(f.y<-pad){f.y=h+pad;f.ty=f.y}if(f.y>h+pad){f.y=-pad;f.ty=f.y}
+    const end=f.pattern[f.pattern.length-1][0];
+    if(f.phase<0){if((f.wait-=dt)<=0){f.phase=0;if(Math.random()<.25)f.pattern=pick()}}
+    else{f.phase+=dt;if(f.phase>end){f.phase=-1;f.wait=rand(1,3.2)}}
+    f.glow=f.phase<0?0:sample(f.pattern,f.phase)}
   };
 
   const draw=()=>{
    gc.setTransform(dpr,0,0,dpr,0,0);bc.setTransform(dpr,0,0,dpr,0,0);gc.clearRect(0,0,w,h);bc.clearRect(0,0,w,h);
-   if(dark>.01)for(const f of flies){const a=f.glow*dark;if(a<.01)continue;
+   if(dark>.01)for(const f of flies){const a=f.glow*dark*(.45+.55*f.depth);if(a<.01)continue;const z=f.depth;
     // The light it throws on the page (inside the light map: this is how much of the page shows).
-    const r=f.reach*(.75+.25*f.glow),lg=gc.createRadialGradient(f.x,f.y,0,f.x,f.y,r);
-    lg.addColorStop(0,`rgba(255,226,170,${.95*a})`);lg.addColorStop(.18,`rgba(247,204,140,${.6*a})`);lg.addColorStop(.5,`rgba(241,194,123,${.2*a})`);lg.addColorStop(1,'rgba(241,194,123,0)');
+    const r=(50+60*z)*(.7+.3*f.glow),lg=gc.createRadialGradient(f.x,f.y,0,f.x,f.y,r);
+    lg.addColorStop(0,`rgba(255,226,170,${.9*a})`);lg.addColorStop(.15,`rgba(247,204,140,${.55*a})`);lg.addColorStop(.5,`rgba(241,194,123,${.17*a})`);lg.addColorStop(1,'rgba(241,194,123,0)');
     gc.fillStyle=lg;gc.beginPath();gc.arc(f.x,f.y,r,0,Math.PI*2);gc.fill();
-    // The firefly itself: a hot gold point with a small bloom.
-    const bg=bc.createRadialGradient(f.x,f.y,0,f.x,f.y,3.6);
-    bg.addColorStop(0,`rgba(255,248,228,${a})`);bg.addColorStop(.35,`rgba(246,206,140,${.7*a})`);bg.addColorStop(1,'rgba(241,194,123,0)');
-    bc.fillStyle=bg;bc.beginPath();bc.arc(f.x,f.y,3.6,0,Math.PI*2);bc.fill();
-    bc.fillStyle=`rgba(255,252,240,${a})`;bc.beginPath();bc.arc(f.x,f.y,.8,0,Math.PI*2);bc.fill()}
+    // The insect: a soft bloom, the glowing tail (a small oval along its flight), and its dark head in front.
+    const hr=7*z,bg=bc.createRadialGradient(f.x,f.y,0,f.x,f.y,hr);
+    bg.addColorStop(0,`rgba(250,214,150,${.45*a})`);bg.addColorStop(1,'rgba(241,194,123,0)');
+    bc.fillStyle=bg;bc.beginPath();bc.arc(f.x,f.y,hr,0,Math.PI*2);bc.fill();
+    const ang=Math.atan2(f.vy,f.vx);bc.save();bc.translate(f.x,f.y);bc.rotate(ang);
+    bc.fillStyle=`rgba(255,247,222,${a})`;bc.beginPath();bc.ellipse(0,0,1.5*z+.3,.85*z+.25,0,0,Math.PI*2);bc.fill();
+    bc.fillStyle=`rgba(36,26,16,${Math.min(1,a*1.4)})`;bc.beginPath();bc.ellipse(1.9*z+.4,0,1.1*z+.2,.75*z+.2,0,0,Math.PI*2);bc.fill();
+    bc.restore()}
    for(const m of moths){const fade=Math.min(1,m.age/.25)*(m.leaving?Math.max(0,1-m.leaving/1.6):1)*(1-dark);if(fade<.02)continue;
     const flap=Math.abs(Math.sin(m.flap)),s=m.size;
     // Its shadow on the page, thrown away from the bulb: further from the bulb means bigger and softer.

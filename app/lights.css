@@ -49,3 +49,7 @@
 .night-life{position:fixed;inset:0;width:100vw;height:100vh;z-index:50;pointer-events:none}
 @media (prefers-reduced-motion:reduce){.night-life,.firefly-light{display:none}}
 @media print{.night-life,.firefly-light{display:none}}
+
+/* A short flicker after the lights have been on a while */
+.stage-lights[data-flicker=true] .light-glow[data-on=true],.stage-lights[data-flicker=true] .light-wash[data-on=true],.stage-lights[data-flicker=true] .bulb[data-on=true] .bulb-glass-lit,.stage-lights[data-flicker=true] .bulb[data-on=true] .bulb-halo{animation:bulb-flicker .55s linear}
+@keyframes bulb-flicker{0%{opacity:1}9%{opacity:1}11%{opacity:.12}20%{opacity:.18}22%{opacity:1}34%{opacity:1}36%{opacity:.3}44%{opacity:.25}46%{opacity:1}58%{opacity:.85}60%{opacity:.4}63%{opacity:1}100%{opacity:1}}

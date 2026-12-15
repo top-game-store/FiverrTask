@@ -25,6 +25,26 @@ function clickSound(on:boolean){
  }catch{}
 }
 
+// The buzz and crackle of a bulb flickering: a mains hum that cuts out with each dip, and small sparks.
+function flickerSound(){
+ try{
+  if(!audio||audio.state!=='running')return; // only after the visitor has pulled the cord once, as browsers require
+  const ctx=audio,t=ctx.currentTime;
+  const hum=ctx.createOscillator();hum.type='sawtooth';hum.frequency.value=100;
+  const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=900;
+  const hg=ctx.createGain();hg.gain.setValueAtTime(0,t);
+  // follows the light: dips at about 60ms, 200ms and 330ms of the 550ms flicker
+  for(const [at,v] of [[0,.05],[.05,.05],[.06,0],[.12,.06],[.19,.06],[.2,0],[.26,.05],[.32,.05],[.33,0],[.4,.04],[.55,0]] as const)hg.gain.linearRampToValueAtTime(v,t+at);
+  hum.connect(lp).connect(hg).connect(ctx.destination);hum.start(t);hum.stop(t+.6);
+  for(const at of [.06,.2,.33]){
+   const len=Math.floor(ctx.sampleRate*.012),buf=ctx.createBuffer(1,len,ctx.sampleRate),d=buf.getChannelData(0);
+   for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3);
+   const n=ctx.createBufferSource();n.buffer=buf;const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=3000;
+   const g=ctx.createGain();g.gain.value=.18;n.connect(hp).connect(g).connect(ctx.destination);n.start(t+at);
+  }
+ }catch{}
+}
+
 type Point={x:number;y:number;px:number;py:number};
 // A hanging cord simulated with Verlet points: gravity, air drag and fixed-length links.
 // The switch lets the cord slide out up to PULL_MAX px; a spring pulls it back, which gives the bounce.
@@ -182,9 +202,24 @@ export default function StageLights(){
   return()=>{watch.disconnect();removeEventListener("resize",shut);release()};
  },[on]);
 
+// Left on for a minute or two, the bulbs give a short flicker (with its buzz), then carry on.
+ const [flicker,setFlicker]=useState(false);
+ useEffect(()=>{
+  // Browsers only allow sound after the visitor has interacted, so the audio is started on their first press anywhere.
+  const unlock=()=>{try{audio??=new AudioContext();audio.resume()}catch{}};
+  addEventListener("pointerdown",unlock,{once:true});addEventListener("keydown",unlock,{once:true});
+  if(!on||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  let stop=0,next=0;
+  const plan=()=>{next=window.setTimeout(()=>{
+   if(!document.hidden&&root.current?.querySelector('.bulb')?.getClientRects().length){setFlicker(true);flickerSound();stop=window.setTimeout(()=>setFlicker(false),600)}
+   plan()},60000+Math.random()*60000)};
+  plan();
+  return()=>{clearTimeout(next);clearTimeout(stop);setFlicker(false);removeEventListener("pointerdown",unlock);removeEventListener("keydown",unlock)};
+ },[on]);
+
  const toggle=()=>{const next=!current.current;clickSound(next);setOn(next)};
  const cord=useCord(toggle,shadows);
- return <div ref={root} className="stage-lights" data-ready={ready} data-any={on}>
+ return <div ref={root} className="stage-lights" data-ready={ready} data-any={on} data-flicker={flicker}>
   <div className="light-floor" aria-hidden="true"/>
   <div className="light-map" aria-hidden="true"><i className="light-glow" data-on={on}/>
    <canvas ref={fireflyLight} className="firefly-light"/>
