@@ -10,7 +10,9 @@ const html=template.replace('/* REWRITE_CORE */',()=>core).replace('/* KEYWORDS 
 for(const match of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(match[1]);
 if(html.includes('\uFFFD'))throw Error('Offline page contains invalid text encoding.');
 fs.writeFileSync('public/offline.html',html,'utf8');
-const assets=['/offline.html','/icon-192.png','/icon-512.png','/icon-maskable.png','/apple-touch-icon.png','/manifest.webmanifest'];
+fs.mkdirSync('public/dict',{recursive:true});
+for(const [from,to] of [['index.aff','en.aff'],['index.dic','en.dic'],['license','LICENSE']])fs.copyFileSync('node_modules/dictionary-en/'+from,'public/dict/'+to);
+const assets=['/dict/en.aff','/dict/en.dic','/offline.html','/icon-192.png','/icon-512.png','/icon-maskable.png','/apple-touch-icon.png','/manifest.webmanifest'];
 const version=crypto.createHash('sha256').update(fs.readFileSync('public/offline.html')).digest('hex').slice(0,12);
 fs.writeFileSync('public/sw.js',`const CACHE='fiverrtask-offline-${version}';
 const ASSETS=${JSON.stringify(assets)};

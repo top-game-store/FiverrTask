@@ -8,3 +8,6 @@ out
 .vercel
 .qa/
 *-debug.log
+
+# spelling dictionary, copied from node_modules/dictionary-en at build time
+/public/dict/
