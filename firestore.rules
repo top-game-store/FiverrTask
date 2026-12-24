@@ -48,6 +48,15 @@ service cloud.firestore {
         && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
         && request.resource.data.image is string && request.resource.data.image.size() <= 700000;
       allow delete: if signedIn() && request.auth.uid == userId;
+      // Added spelling words, kept in sync across the person's devices.
+      match /settings/{setting} {
+        allow read: if signedIn() && request.auth.uid == userId;
+        allow create, update: if signedIn() && request.auth.uid == userId && setting == 'spelling'
+          && request.resource.data.keys().hasOnly(['words','updatedAt'])
+          && request.resource.data.words is list && request.resource.data.words.size() <= 2000
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if signedIn() && request.auth.uid == userId;
+      }
       match /orderIds/{orderKey} {
         allow read: if signedIn() && request.auth.uid == userId;
         allow create: if signedIn() && request.auth.uid == userId

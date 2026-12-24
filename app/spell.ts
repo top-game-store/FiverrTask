@@ -20,6 +20,16 @@ function applyPersonal(){
  applied=personalWords().filter(w=>!speller!.correct(w));for(const w of applied)speller.add(w);
  known.clear();
 }
+// Cloud sync hooks (see spell-sync.ts): told about each word added here, and merges words from elsewhere.
+let onAdd:((word:string)=>void)|null=null;
+export function setAddListener(fn:((word:string)=>void)|null){onAdd=fn}
+// Adds `words` to o's list and returns the words this browser had that `words` lacks.
+export function mergePersonal(o:string,words:string[]):string[]{
+ const local=personalWords(o),union=[...new Set([...local,...words])].slice(-2000);
+ if(union.length!==local.length)try{localStorage.setItem(personalKey(o),JSON.stringify(union))}catch{}
+ if(o===owner)applyPersonal();
+ const remote=new Set(words);return local.filter(w=>!remote.has(w));
+}
 export function setSpellOwner(o:string){if(o===owner)return;owner=o;applyPersonal()}
 
 export function loadSpeller(){
@@ -32,7 +42,7 @@ export const spellReady=()=>!!speller;
 
 export function addWord(word:string){
  const list=personalWords();if(!list.includes(word)){list.push(word);try{localStorage.setItem(personalKey(owner),JSON.stringify(list.slice(-2000)))}catch{}}
- if(speller&&!speller.correct(word)){speller.add(word);applied.push(word)}known.set(word,true);known.set(word.toLowerCase(),true);
+ if(speller&&!speller.correct(word)){speller.add(word);applied.push(word)}onAdd?.(word);known.set(word,true);known.set(word.toLowerCase(),true);
 }
 
 function isCorrect(word:string){
