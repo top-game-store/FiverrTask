@@ -12,7 +12,7 @@ if(html.includes('\uFFFD'))throw Error('Offline page contains invalid text encod
 fs.writeFileSync('public/offline.html',html,'utf8');
 fs.mkdirSync('public/dict',{recursive:true});
 for(const [from,to] of [['index.aff','en.aff'],['index.dic','en.dic'],['license','LICENSE']])fs.copyFileSync('node_modules/dictionary-en/'+from,'public/dict/'+to);
-const assets=['/dict/en.aff','/dict/en.dic','/offline.html','/icon-192.png','/icon-512.png','/icon-maskable.png','/apple-touch-icon.png','/manifest.webmanifest'];
+const assets=['/offline.html','/icon-192.png','/icon-512.png','/icon-maskable.png','/apple-touch-icon.png','/manifest.webmanifest'];
 const version=crypto.createHash('sha256').update(fs.readFileSync('public/offline.html')).digest('hex').slice(0,12);
 fs.writeFileSync('public/sw.js',`const CACHE='fiverrtask-offline-${version}';
 const ASSETS=${JSON.stringify(assets)};
