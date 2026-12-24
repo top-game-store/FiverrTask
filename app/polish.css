@@ -131,7 +131,14 @@ button:focus,button:focus-visible,select:focus,select:focus-visible,a:focus,a:fo
 .spell-field{position:relative;display:flex;flex-direction:column;flex:1;min-height:0}
 .spell-field>textarea{position:relative;z-index:1;background:transparent!important}
 .spell-mirror{position:absolute;z-index:0;overflow:hidden;color:transparent;pointer-events:none;border-color:transparent;border-style:solid;margin:0}
-.spell-mirror mark{color:transparent;background:none;text-decoration:underline wavy #e8836b;text-decoration-thickness:1.5px;text-underline-offset:4px;text-decoration-skip-ink:none;border-radius:0}
+/* A soft coral underline with rounded ends that draws in from the left, and a faint tint on the word.
+   The word whose suggestions are open gets a stronger tint. */
+.spell-mirror mark{color:transparent;border-radius:4px;padding:1px 0;margin:-1px 0;-webkit-box-decoration-break:clone;box-decoration-break:clone;
+ background:linear-gradient(90deg,#f39a7a,#e8687e) left calc(100% - 1px)/100% 2.5px no-repeat,linear-gradient(rgba(240,128,112,.08),rgba(240,128,112,.08));
+ animation:spell-draw .35s cubic-bezier(.2,.8,.2,1) both}
+.spell-mirror mark[data-open]{background:linear-gradient(90deg,#f39a7a,#e8687e) left calc(100% - 1px)/100% 2.5px no-repeat,linear-gradient(rgba(240,128,112,.2),rgba(240,128,112,.2))}
+@keyframes spell-draw{from{background-size:0 2.5px,100% 100%}to{background-size:100% 2.5px,100% 100%}}
+@media (prefers-reduced-motion:reduce){.spell-mirror mark{animation:none}}
 .spell-pop{position:fixed;z-index:200;min-width:190px;max-width:250px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 14px 38px #00000045;animation:spell-in .12s ease-out}
 .spell-choices{display:flex;flex-direction:column;gap:2px;padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid var(--line)}
 .spell-choices button{text-align:left;padding:8px 10px;border-radius:7px;background:transparent;color:var(--purple-text);font-weight:650;font-size:15px;cursor:pointer}

@@ -3,26 +3,36 @@ import nspell from 'nspell';
 // Offline English spell checking. The Hunspell dictionary is copied to /dict at build time and
 // loaded once in the background; after that every check is a synchronous lookup (well under a millisecond).
 
-type Speller={correct:(w:string)=>boolean;suggest:(w:string)=>string[];add:(w:string)=>unknown};
+type Speller={correct:(w:string)=>boolean;suggest:(w:string)=>string[];add:(w:string)=>unknown;remove:(w:string)=>unknown};
 export type Miss={start:number;end:number;word:string};
 
-const PERSONAL='fiverrtask-spell-words';
+// Words a person adds are theirs alone: kept per account (or 'guest' when signed out), never shared with others.
+let owner='guest',applied:string[]=[];
+const personalKey=(o:string)=>'fiverrtask-spell-words:'+o;
 let speller:Speller|null=null,loading:Promise<Speller|null>|null=null;
 const known=new Map<string,boolean>();
 
-export function personalWords():string[]{try{const v=JSON.parse(localStorage.getItem(PERSONAL)||'[]');return Array.isArray(v)?v.filter(x=>typeof x==='string'):[]}catch{return []}}
+export function personalWords(o=owner):string[]{try{const v=JSON.parse(localStorage.getItem(personalKey(o))||'[]');return Array.isArray(v)?v.filter(x=>typeof x==='string'):[]}catch{return []}}
+// Swap the previous person's words out of the speller and this person's in.
+function applyPersonal(){
+ if(!speller)return;
+ for(const w of applied)speller.remove(w);
+ applied=personalWords().filter(w=>!speller!.correct(w));for(const w of applied)speller.add(w);
+ known.clear();
+}
+export function setSpellOwner(o:string){if(o===owner)return;owner=o;applyPersonal()}
 
 export function loadSpeller(){
  loading??=Promise.all(['/dict/en.aff','/dict/en.dic'].map(u=>fetch(u).then(r=>{if(!r.ok)throw Error(u);return r.text()})))
-  .then(([aff,dic])=>{speller=nspell(aff,dic) as Speller;for(const w of personalWords())speller.add(w);known.clear();return speller})
+  .then(([aff,dic])=>{speller=nspell(aff,dic) as Speller;applied=[];applyPersonal();try{localStorage.removeItem('fiverrtask-spell-words')}catch{}return speller})
   .catch(()=>{loading=null;return null});
  return loading;
 }
 export const spellReady=()=>!!speller;
 
 export function addWord(word:string){
- const list=personalWords();if(!list.includes(word)){list.push(word);try{localStorage.setItem(PERSONAL,JSON.stringify(list.slice(-2000)))}catch{}}
- speller?.add(word);known.set(word,true);known.set(word.toLowerCase(),true);
+ const list=personalWords();if(!list.includes(word)){list.push(word);try{localStorage.setItem(personalKey(owner),JSON.stringify(list.slice(-2000)))}catch{}}
+ if(speller&&!speller.correct(word)){speller.add(word);applied.push(word)}known.set(word,true);known.set(word.toLowerCase(),true);
 }
 
 function isCorrect(word:string){

@@ -2,21 +2,23 @@
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {BookPlus,EyeOff} from 'lucide-react';
-import {addWord,findMisses,loadSpeller,spellReady,suggestions,type Miss} from './spell';
+import {addWord,findMisses,loadSpeller,setSpellOwner,spellReady,suggestions,type Miss} from './spell';
 
 // A textarea that underlines misspelled words, Grammarly-style, with suggestions on click.
 // The underlines are drawn on a mirror layer behind the (transparent) textarea, laid out exactly like it.
-type Props={value:string;onChange:(text:string)=>void;onKeyDown?:React.KeyboardEventHandler<HTMLTextAreaElement>;skip:string[];enabled:boolean}&Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>,'value'|'onChange'|'onKeyDown'>;
+type Props={value:string;onChange:(text:string)=>void;onKeyDown?:React.KeyboardEventHandler<HTMLTextAreaElement>;skip:string[];enabled:boolean;owner:string}&Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>,'value'|'onChange'|'onKeyDown'>;
 
 // Layout properties copied from the textarea so the mirror's text wraps at the same places.
 const MIRROR=['boxSizing','paddingTop','paddingRight','paddingBottom','paddingLeft','borderTopWidth','borderRightWidth','borderBottomWidth','borderLeftWidth','fontFamily','fontSize','fontWeight','fontStyle','lineHeight','letterSpacing','wordSpacing','textIndent','textTransform','whiteSpace','overflowWrap','wordBreak','tabSize'] as const;
 
-export default function SpellField({value,onChange,onKeyDown,skip,enabled,...rest}:Props){
+export default function SpellField({value,onChange,onKeyDown,skip,enabled,owner,...rest}:Props){
  const area=useRef<HTMLTextAreaElement>(null),mirror=useRef<HTMLDivElement>(null),pop=useRef<HTMLDivElement>(null);
  const [ready,setReady]=useState(spellReady()),[caret,setCaret]=useState(-1),[ignored,setIgnored]=useState<string[]>([]),[version,setVersion]=useState(0);
  const [open,setOpen]=useState<null|{miss:Miss;list:string[];x:number;y:number}>(null);
 
  useEffect(()=>{if(enabled&&!ready)loadSpeller().then(s=>{if(s)setReady(true)})},[enabled,ready]);
+ // Each account has its own added words; switching account swaps them.
+ useEffect(()=>{setSpellOwner(owner);setVersion(v=>v+1)},[owner,ready]);
  const skipSet=useMemo(()=>new Set([...skip,...ignored].map(w=>w.toLowerCase())),[skip,ignored]);
  const misses=useMemo(()=>enabled&&ready?findMisses(value,skipSet,caret):[],[enabled,ready,value,skipSet,caret,version]);
 
@@ -54,7 +56,7 @@ export default function SpellField({value,onChange,onKeyDown,skip,enabled,...res
 
  // Mirror content: plain text with the misspelled words wrapped in <mark>. A trailing newline needs a character after it to show.
  const pieces:React.ReactNode[]=[];let pos=0;
- misses.forEach((m,i)=>{pieces.push(value.slice(pos,m.start),<mark key={i} data-i={i}>{value.slice(m.start,m.end)}</mark>);pos=m.end});
+ misses.forEach((m,i)=>{pieces.push(value.slice(pos,m.start),<mark key={m.start+m.word} data-i={i} data-open={open?.miss.start===m.start||undefined}>{value.slice(m.start,m.end)}</mark>);pos=m.end});
  pieces.push(value.slice(pos),'\u200b');
 
  return <div className="spell-field">
