@@ -41,13 +41,30 @@ export default function SpellField({value,onChange,onKeyDown,skip,enabled,owner,
 
  const track=()=>{const a=area.current;if(a)setCaret(a.selectionStart===a.selectionEnd?a.selectionStart:-1)};
  // A click (or caret move) inside an underlined word opens its suggestions under the word.
+ const hover=useRef({timer:0,close:0,over:-1});
+ const openAt=(i:number)=>{
+  clearTimeout(hover.current.close); // a pending hover-close must not shut the menu just opened
+  const mark=mirror.current?.querySelector<HTMLElement>(`mark[data-i="${i}"]`);if(!mark||!misses[i])return;
+  if(open&&open.miss.start===misses[i].start)return;
+  const r=mark.getBoundingClientRect();
+  setOpen({miss:misses[i],list:suggestions(misses[i].word),x:Math.min(r.left,innerWidth-250),y:r.bottom+6});
+ };
  const inspect=()=>{
   const a=area.current;if(!a||a.selectionStart!==a.selectionEnd){setOpen(null);return}
   const at=a.selectionStart,i=misses.findIndex(m=>at>=m.start&&at<=m.end);
   if(i<0){setOpen(null);return}
-  const mark=mirror.current?.querySelector<HTMLElement>(`mark[data-i="${i}"]`);if(!mark)return;
-  const r=mark.getBoundingClientRect();
-  setOpen({miss:misses[i],list:suggestions(misses[i].word),x:Math.min(r.left,innerWidth-250),y:r.bottom+6});
+  openAt(i);
+ };
+ // Hovering an underlined word shows its suggestions after a moment; they stay while the pointer is on the word or the menu.
+ const keepOpen=()=>{clearTimeout(hover.current.close)};
+ const closeSoon=()=>{clearTimeout(hover.current.close);hover.current.close=window.setTimeout(()=>setOpen(null),260)};
+ useEffect(()=>()=>{clearTimeout(hover.current.timer);clearTimeout(hover.current.close)},[]);
+ const onMove=(e:React.MouseEvent<HTMLTextAreaElement>)=>{
+  const marks=mirror.current?.querySelectorAll<HTMLElement>('mark');let found=-1;
+  marks?.forEach(m=>{for(const r of m.getClientRects())if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top-2&&e.clientY<=r.bottom+3)found=Number(m.dataset.i)});
+  e.currentTarget.style.cursor=found>=0?'pointer':'';
+  const h=hover.current;if(found===h.over)return;h.over=found;clearTimeout(h.timer);
+  if(found>=0){keepOpen();h.timer=window.setTimeout(()=>openAt(found),140)}else if(open)closeSoon();
  };
  const replace=(m:Miss,word:string)=>{
   onChange(value.slice(0,m.start)+word+value.slice(m.end));setOpen(null);
@@ -64,9 +81,9 @@ export default function SpellField({value,onChange,onKeyDown,skip,enabled,owner,
   <textarea ref={area} {...rest} spellCheck={!enabled} value={value}
    onChange={e=>{onChange(e.target.value);setCaret(e.target.selectionStart)}}
    onKeyDown={onKeyDown} onKeyUp={e=>{track();if(e.key.startsWith('Arrow'))inspect()}} onClick={()=>{track();requestAnimationFrame(inspect)}}
-   onBlur={()=>setCaret(-1)} onScroll={e=>{if(mirror.current)mirror.current.scrollTop=e.currentTarget.scrollTop;setOpen(null)}}/>
+   onBlur={()=>setCaret(-1)} onMouseMove={onMove} onMouseLeave={e=>{hover.current.over=-1;clearTimeout(hover.current.timer);e.currentTarget.style.cursor='';if(open)closeSoon()}} onScroll={e=>{if(mirror.current)mirror.current.scrollTop=e.currentTarget.scrollTop;setOpen(null)}}/>
   {/* in a portal: a transformed ancestor would otherwise shift a fixed-position popup */}
-  {open&&createPortal(<div ref={pop} className="spell-pop" role="menu" style={{left:open.x,top:open.y}}>
+  {open&&createPortal(<div ref={pop} className="spell-pop" role="menu" onMouseEnter={keepOpen} onMouseLeave={closeSoon} style={{left:open.x,top:open.y}}>
    {open.list.length?<div className="spell-choices">{open.list.map(s=><button key={s} role="menuitem" onClick={()=>replace(open.miss,s)}>{s}</button>)}</div>:<p>No suggestions</p>}
    <div className="spell-more">
     <button role="menuitem" onClick={()=>{addWord(open.miss.word);setVersion(v=>v+1);setOpen(null)}}><BookPlus size={14}/>Add to dictionary</button>
